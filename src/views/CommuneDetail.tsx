@@ -4,6 +4,7 @@ import Link from 'next/link';
 import dynamic from "next/dynamic";
 import {
   ArrowLeft,
+  Home,
   Users,
   MapPin,
   TreePine,
@@ -36,9 +37,17 @@ import type {
   ImmobilierData,
   EauData, EauMensuelData,
   EconomieData,
+  CommuneInfo,
+  CommuneSeo,
 } from "../types";
 import { useApi } from "../hooks/useApi";
 import { INITIAL_YEAR } from "../constants";
+import { GeneralContent } from "../components/commune/GeneralContent";
+import { BarresVsFrance, EcartChip, Panel } from "../components/ui/kit";
+import { fmt } from "../utils/texte";
+import type { ReperesDepartement } from "../types";
+import { parHabitant, ratio, repere, texteRepere } from "../components/commune/reperes";
+import { ComparaisonStrate } from "../components/commune/ComparaisonStrate";
 
 // Les cartes touchent `window` au chargement du module (Leaflet) : chargées en
 // dynamic(ssr:false) pour que le reste de la page soit rendu côté serveur.
@@ -56,7 +65,6 @@ import { StatCard } from "../components/Panel/StatCard";
 import { higherIsBetter as hib } from "../utils/indicators";
 import { EvolutionChart } from "../components/Charts/EvolutionChart";
 import { AreaChart, Area, LineChart, Line, BarChart, Bar, Legend, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, RadarChart, Radar, PolarGrid, PolarAngleAxis, PieChart, Pie, Cell, LabelList } from "recharts";
-import { ComparisonChart } from "../components/Charts/ComparisonChart";
 import { Footer } from "../components/Footer";
 import { AgregatsChart } from "../components/Charts/AgregatsChart";
 import { formatEuro, formatNumber, trancheLabel } from "../utils/format";
@@ -69,7 +77,7 @@ import {
   DIM_ACCENT,
 } from "../utils/financialScore";
 
-type Tab = "finances" | "comparaison" | "energie" | "economie" | "comptable" | "conseil" | "immobilier" | "demographie" | "services" | "insee_economie";
+type Tab = "general" | "finances" | "comparaison" | "energie" | "economie" | "comptable" | "conseil" | "immobilier" | "demographie" | "services" | "insee_economie";
 
 // ── YoY helpers ───────────────────────────────────────────────────────────────
 
@@ -495,7 +503,9 @@ function EnergieFiliereCard({
 
 // ── GES ───────────────────────────────────────────────────────────────────────
 
-function GesSection({ ges }: { ges: TerritoireData["ges"] }) {
+function GesSection({
+  ges, population, reperes,
+}: { ges: TerritoireData["ges"]; population?: number | null; reperes?: ReperesDepartement | null }) {
   if (!ges.disponible) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
@@ -512,6 +522,7 @@ function GesSection({ ges }: { ges: TerritoireData["ges"] }) {
   if (!ges.par_secteur?.length) return null;
 
   const derniere = ges.derniere_annee;
+  // Valeurs en tonnes de CO₂ équivalent
   const secteurs = ges.par_secteur
     .map((s) => {
       const last =
@@ -520,48 +531,46 @@ function GesSection({ ges }: { ges: TerritoireData["ges"] }) {
       return { secteur: s.secteur, valeur: last?.valeur ?? 0 };
     })
     .sort((a, b) => b.valeur - a.valeur);
-
-  const maxVal = Math.max(...secteurs.map((s) => s.valeur), 1);
+  const total = secteurs.reduce((t, s) => t + s.valeur, 0);
+  const popDept = reperes?.indicateurs.population?.dept;
+  const totalDept = Object.entries(reperes?.indicateurs ?? {})
+    .filter(([k]) => k.startsWith("ges_t:")).reduce((t, [, v]) => t + v.dept, 0);
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2 text-emerald-400">
-          <Leaf size={15} />
-          <h3 className="text-sm font-semibold text-white">Émissions GES</h3>
-        </div>
-        <span className="text-xs text-slate-500">Année {derniere}</span>
-      </div>
-      <div className="space-y-2.5">
-        {secteurs.slice(0, 8).map((s) => (
-          <div key={s.secteur}>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-400 truncate max-w-[55%]">
-                {s.secteur}
-              </span>
-              <span className="text-slate-300 font-medium">
-                {s.valeur.toFixed(1)} ktCO₂e
-              </span>
-            </div>
-            <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-emerald-600/70 rounded-full"
-                style={{ width: `${(s.valeur / maxVal) * 100}%` }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+    <Panel title={`Émissions de gaz à effet de serre (${derniere})`} source="Source : bilan Ecolab / ADEME">
+      {population ? (
+        <>
+          <p className="text-2xl font-bold text-white tabular-nums">{fmt.ratio(total / population)} t CO₂e / hab</p>
+          <p className="text-xs text-slate-500 mb-4">
+            {fmt.nb(total / 1000)} kt au total
+            {popDept && totalDept ? ` · ${reperes?.nom ?? "Département"} ${fmt.ratio(totalDept / popDept)} t/hab` : ""}
+          </p>
+          <BarresVsFrance
+            format={(n) => `${fmt.ratio(n)} t/hab`}
+            refLabel={reperes?.nom ?? "Département"}
+            items={secteurs.slice(0, 8).map((s) => {
+              const d = reperes?.indicateurs[`ges_t:${s.secteur}`];
+              return { label: s.secteur, valeur: s.valeur / population, fr: d && popDept ? d.dept / popDept : null, couleur: "#10b981" };
+            })}
+          />
+        </>
+      ) : (
+        <BarresVsFrance
+          format={(n) => `${fmt.nb(n / 1000)} kt`}
+          items={secteurs.slice(0, 8).map((s) => ({ label: s.secteur, valeur: s.valeur, couleur: "#10b981" }))}
+        />
+      )}
+    </Panel>
   );
 }
 
 // ── Mobilité ──────────────────────────────────────────────────────────────────
 
 function MobiliteSection({
-  mobilite,
+  mobilite, reperes,
 }: {
   mobilite: TerritoireData["mobilite"];
+  reperes?: ReperesDepartement | null;
 }) {
   if (!mobilite.disponible) {
     return (
@@ -577,47 +586,23 @@ function MobiliteSection({
   }
   if (!mobilite.modes?.length) return null;
 
-  const modeColors: Record<string, string> = {
-    Voiture: "#ef4444",
-    "Transport en commun": "#3b82f6",
-    Vélo: "#10b981",
-    "Marche à pied": "#f59e0b",
-    "Deux-roues motorisé": "#8b5cf6",
-    Autre: "#64748b",
-  };
-
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold text-white">
-          Mobilité domicile-travail
-        </h3>
-        <span className="text-xs text-slate-500">
-          {formatNumber(mobilite.total ?? 0)} actifs · {mobilite.annee}
-        </span>
-      </div>
-      <div className="space-y-2.5">
-        {mobilite.modes.map((m) => {
-          const color = modeColors[m.mode] ?? "#64748b";
-          return (
-            <div key={m.mode}>
-              <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300">{m.mode}</span>
-                <span className="font-semibold" style={{ color }}>
-                  {m.pct}%
-                </span>
-              </div>
-              <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className="h-full rounded-full"
-                  style={{ width: `${m.pct}%`, backgroundColor: color }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <Panel
+      title={`Déplacements domicile-travail (${mobilite.annee})`}
+      right={<span className="text-xs text-slate-500">{formatNumber(mobilite.total ?? 0)} actifs</span>}
+      source="Source : INSEE, recensement"
+    >
+      <BarresVsFrance
+        format={fmt.pct1}
+        max={100}
+        refLabel={reperes?.nom ?? "Département"}
+        items={mobilite.modes.map((m) => ({
+          label: m.mode,
+          valeur: Number(m.pct),
+          fr: reperes?.indicateurs[`mobilite_pct:${m.mode}`]?.dept ?? null,
+        }))}
+      />
+    </Panel>
   );
 }
 
@@ -1169,6 +1154,7 @@ function StaleDataBadge({ selected, effective }: { selected: number; effective: 
 }
 
 const TABS: { id: Tab; label: string; icon: React.ElementType; metroOnly?: boolean }[] = [
+  { id: "general",        label: "Général",             icon: Home },
   { id: "finances",       label: "Finances",            icon: BarChart2,    metroOnly: true },
   { id: "comparaison",    label: "Comparaison",         icon: GitCompare,   metroOnly: true },
   { id: "demographie",    label: "Démographie & Social", icon: Users,       metroOnly: true },
@@ -1250,9 +1236,12 @@ interface CommuneDetailClientProps {
   initialFinances?: unknown;
   // Payload de l'onglet finances préchargé par le serveur (voir page.tsx).
   initialFinTab?: unknown;
+  // Données initiales de l'onglet « Général », calculées côté serveur (page.tsx).
+  initialInfo?: CommuneInfo | null;
+  initialSeo?: CommuneSeo | null;
 }
 
-export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailClientProps) {
+export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, initialSeo }: CommuneDetailClientProps) {
   const [year, setYear] = useState(INITIAL_YEAR);
 
   // Années effectives par dataset — clamp sur le max disponible de chaque source
@@ -1263,7 +1252,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
   const effEnergie = Math.min(year, MAX_ENERGIE);
   const effFiscPro = Math.min(year, MAX_FISCPRO);
   const effImmo    = Math.min(year, MAX_IMMO);
-  const [tab, setTab] = useState<Tab>("finances");
+  // « Général » par défaut ; sans données serveur (API en panne), on garde Finances.
+  const [tab, setTab] = useState<Tab>(initialInfo ? "general" : "finances");
   const tabsNavRef = useRef<HTMLElement>(null);
   const navCleanupRef = useRef<(() => void) | null>(null);
   const [canScrollLeft,  setCanScrollLeft]  = useState(false);
@@ -1294,6 +1284,20 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
     tabsNavRef.current?.scrollBy({ left: dir === "right" ? 160 : -160, behavior: "smooth" });
   };
 
+  // Onglet dans l'ancre d'URL (#finances…) : liens partageables vers un onglet,
+  // sans rendre la page dynamique côté serveur (même mécanisme que les départements).
+  useEffect(() => {
+    const h = window.location.hash.slice(1);
+    const def = TABS.find((t) => t.id === h);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (def && !(domTom && def.metroOnly)) setTab(def.id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const url = tab === "general" ? window.location.pathname : `#${tab}`;
+    window.history.replaceState(null, "", url);
+  }, [tab]);
+
   // Rediriger vers conseil si territoire limité et onglet non disponible
   useEffect(() => {
     if (domTom && TABS.find(t => t.id === tab)?.metroOnly) {
@@ -1310,6 +1314,20 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
     const btn = tabsNavRef.current.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
     btn?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [tab]);
+  // Liens « Voir le détail » de l'onglet Général : bascule d'onglet puis remonte
+  // à la barre d'onglets. undefined si l'onglet est indisponible (DOM-TOM).
+  const ouvrirOnglet = (id: Tab) => {
+    const def = TABS.find((t) => t.id === id);
+    if (!def || (domTom && def.metroOnly)) return undefined;
+    return () => {
+      setTab(id);
+      const nav = tabsNavRef.current;
+      if (nav) {
+        const y = nav.getBoundingClientRect().top + window.scrollY - 96;
+        window.scrollTo({ top: Math.max(y, 0), behavior: "smooth" });
+      }
+    };
+  };
   const [chartMode, setChartMode] = useState<"eph" | "montant">("eph");
   const [selectedElectionId, setSelectedElectionId] = useState<string | null>(null);
   const scoreDetailRef = useRef<HTMLDivElement>(null);
@@ -1333,6 +1351,15 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
 
   const finances      = finTab?.finances   ?? null;
   const comparison    = finTab?.comparison ?? null;
+
+  // Repères du département et de la France (même logique que les pages département)
+  const deptCode = initialInfo?.departement_code ?? null;
+  const { data: reperes } = useApi(
+    () => (deptCode ? api.getReperesDepartement(deptCode) : Promise.resolve(null)),
+    [deptCode],
+    deptCode ? `reperes:${deptCode}` : undefined,
+  );
+  const nomDept = reperes?.nom ?? "Département";
   const scoreRaw      = finTab?.score      ?? null;
   const loadingCmp    = loadingFin;
   const errorCmp      = errorFin;
@@ -1527,6 +1554,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
           name,
           eph: v.euros_par_habitant ?? 0,
           montant: v.montant ?? 0,
+          ref_eph: comparison?.comparison.find((c) => c.agregat === name)?.moyenne_tranche ?? null,
         }))
         .sort((a, b) => b.eph - a.eph)
         .slice(0, 12)
@@ -1560,15 +1588,18 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                 <span className="hidden sm:inline">Carte</span>
               </Link>
               <div className="w-px h-5 bg-slate-700 hidden sm:block shrink-0" />
-              {meta ? (
+              {meta || initialInfo ? (
                 <div className="min-w-0">
+                  {/* H1 de la page, rendu côté serveur (initialInfo) et présent sur tous les onglets */}
                   <h1 className="text-lg font-bold text-white truncate">
-                    {meta.nom}
+                    {meta?.nom ?? initialInfo?.nom}
                   </h1>
                   <div className="flex items-center gap-1.5">
                     <MapPin size={10} className="text-slate-400 shrink-0" />
                     <span className="text-xs text-slate-400 truncate">
-                      {meta.departement} · {meta.region}
+                      {meta
+                        ? `${meta.departement} · ${meta.region}`
+                        : [initialInfo?.departement_nom, initialInfo?.region_nom].filter(Boolean).join(" · ")}
                     </span>
                   </div>
                 </div>
@@ -1688,29 +1719,32 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                   const val = finances.agregats[key];
                   const yoyVal = yoy[key];
                   if (!val?.euros_par_habitant) return null;
+                  // Repère : moyenne des communes de même taille (même style que les pages département)
+                  const strate = comparison?.comparison.find((c) => c.agregat === key);
                   return (
                     <div
                       key={key}
-                      className="bg-slate-800 border border-slate-700 rounded-2xl p-5"
+                      className="bg-slate-900 border border-slate-800 rounded-2xl p-5"
                     >
-                      <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1">
+                      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2 flex items-center gap-1">
                         {label}
                         <StaleDataBadge selected={year} effective={effFin} />
                       </p>
-                      <p className="text-2xl font-black text-white">
+                      <p className="text-2xl font-black text-white tabular-nums">
                         {formatEuro(val.euros_par_habitant)}
+                        <span className="text-xs font-semibold text-slate-500"> /hab</span>
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        /hab · {formatEuro(val.montant, true)} total
+                        {formatEuro(val.montant, true)} au total
                       </p>
-                      {yoyVal && (
-                        <div className="mt-2">
-                          <YoYBadge
-                            pct={yoyVal.eph_pct}
-                            higherIsBetter={h}
-                          />
-                        </div>
-                      )}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {yoyVal && <YoYBadge pct={yoyVal.eph_pct} higherIsBetter={h} />}
+                        {strate?.diff_pct != null && (
+                          <span className="flex items-center gap-1 text-[11px] text-slate-500">
+                            <EcartChip ecart={strate.diff_pct} /> vs même taille
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -1729,12 +1763,13 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
             )}
 
             {/* ── Tabs ─────────────────────────────────────────────────── */}
-            <div className="relative flex items-center border-b border-slate-800/60">
+            <div className="relative flex items-center bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
               {/* Flèche gauche */}
               {canScrollLeft && (
                 <button
                   onClick={() => scrollTabs("left")}
-                  className="flex-shrink-0 flex items-center justify-center w-7 h-full pl-1 bg-gradient-to-r from-slate-900 via-slate-900 to-transparent absolute left-0 top-0 bottom-0 z-10 text-slate-400 hover:text-white transition-colors"
+                  aria-label="Onglets précédents"
+                  className="flex items-center justify-center w-9 absolute left-0 inset-y-0 z-10 bg-gradient-to-r from-slate-900 via-slate-900 to-transparent text-slate-400 hover:text-white transition-colors"
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -1743,7 +1778,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
               {canScrollRight && (
                 <button
                   onClick={() => scrollTabs("right")}
-                  className="flex-shrink-0 flex items-center justify-center w-7 h-full pr-1 bg-gradient-to-l from-slate-900 via-slate-900 to-transparent absolute right-0 top-0 bottom-0 z-10 text-slate-400 hover:text-white transition-colors"
+                  aria-label="Onglets suivants"
+                  className="flex items-center justify-center w-9 absolute right-0 inset-y-0 z-10 bg-gradient-to-l from-slate-900 via-slate-900 to-transparent text-slate-400 hover:text-white transition-colors"
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -1778,6 +1814,17 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
               </nav>
             </div>
 
+            {/* ── Tab: Général ─────────────────────────────────────────── */}
+            {tab === "general" && initialInfo && (
+              <GeneralContent
+                info={initialInfo}
+                initialSeo={initialSeo ?? null}
+                codeInsee={codeInsee}
+                year={effFin}
+                naviguer={ouvrirOnglet}
+              />
+            )}
+
             {/* ── Tab: Finances ─────────────────────────────────────────── */}
             {tab === "finances" && (
               <div className="space-y-6">
@@ -1791,13 +1838,17 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                       const val = finances.agregats[key];
                       const yoyVal = yoy[key];
                       if (!val?.euros_par_habitant) return null;
+                      const strate = comparison?.comparison.find((c) => c.agregat === key);
                       return (
                         <StatCard
                           key={key}
                           label={label}
                           value={formatEuro(val.euros_par_habitant)}
                           unit="/hab"
-                          subValue={formatEuro(val.montant, true)}
+                          subValue={[
+                            formatEuro(val.montant, true),
+                            strate ? `même taille ${formatEuro(strate.moyenne_tranche)}/hab` : null,
+                          ].filter(Boolean).join(" · ")}
                           diff={yoyVal?.eph_pct ?? null}
                           higherIsBetter={h}
                           size="sm"
@@ -1829,7 +1880,12 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                       ))}
                     </div>
                   </div>
-                  <AgregatsChart data={agregatsChartData} mode={chartMode} />
+                  <AgregatsChart data={agregatsChartData} mode={chartMode} referenceLabel="Moyenne même taille" />
+                  {chartMode === "eph" && comparison && (
+                    <p className="mt-2 text-[11px] text-slate-500">
+                      Barres grises : moyenne des communes de même taille ({comparison.tranche_label}).
+                    </p>
+                  )}
                 </div>
 
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
@@ -2145,130 +2201,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                       );
                     })()}
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                      {comparison.comparison.slice(0, 8).map((c) => (
-                        <StatCard
-                          key={c.agregat}
-                          label={c.agregat}
-                          value={formatEuro(c.commune_eph)}
-                          unit="/hab"
-                          subValue={`Moy. : ${formatEuro(c.moyenne_tranche)}/hab`}
-                          diff={c.diff_pct}
-                          higherIsBetter={hib(c.agregat)}
-                          rang={c.rang}
-                          nbCommunes={c.nb_communes}
-                          size="sm"
-                        />
-                      ))}
-                    </div>
-
-                    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
-                      <h2 className="text-sm font-bold text-white mb-2">
-                        Écart vs communes de même taille (€/hab)
-                      </h2>
-                      <ComparisonChart
-                        data={comparison.comparison}
-                        trancheLabel={comparison.tranche_label}
-                      />
-                    </div>
-
-                    <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                      <div className="px-6 py-4 border-b border-slate-800">
-                        <h2 className="text-sm font-bold text-white">
-                          Détail comparatif — {comparison.tranche_nom}
-                        </h2>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {comparison.tranche_label}
-                        </p>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                          <thead>
-                            <tr className="border-b border-slate-800 text-xs text-slate-400 uppercase tracking-wide">
-                              <th className="px-6 py-3 text-left">Agrégat</th>
-                              <th className="px-4 py-3 text-right">
-                                Cette commune
-                              </th>
-                              <th className="px-4 py-3 text-right">Moyenne</th>
-                              <th className="px-4 py-3 text-right">P10</th>
-                              <th className="px-4 py-3 text-right">P90</th>
-                              <th className="px-4 py-3 text-right">Écart</th>
-                              <th className="px-4 py-3 text-right whitespace-nowrap">
-                                Classement
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {comparison.comparison.map((c, idx) => {
-                              const diff = c.diff_pct;
-                              const good = hib(c.agregat)
-                                ? diff !== null && diff > 5
-                                : diff !== null && diff < -5;
-                              const bad = hib(c.agregat)
-                                ? diff !== null && diff < -5
-                                : diff !== null && diff > 5;
-                              return (
-                                <tr
-                                  key={c.agregat}
-                                  className={`border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors ${
-                                    idx % 2 === 0 ? "" : "bg-slate-800/10"
-                                  }`}
-                                >
-                                  <td className="px-6 py-3 font-medium text-slate-200">
-                                    {c.agregat}
-                                  </td>
-                                  <td className="px-4 py-3 text-right font-semibold text-white">
-                                    {formatEuro(c.commune_eph)}
-                                  </td>
-                                  <td className="px-4 py-3 text-right text-slate-300">
-                                    {formatEuro(c.moyenne_tranche)}
-                                  </td>
-                                  <td className="px-4 py-3 text-right text-slate-400 text-xs">
-                                    {c.p10_tranche != null ? formatEuro(c.p10_tranche) : "—"}
-                                  </td>
-                                  <td className="px-4 py-3 text-right text-slate-400 text-xs">
-                                    {c.p90_tranche != null ? formatEuro(c.p90_tranche) : "—"}
-                                  </td>
-                                  <td className="px-4 py-3 text-right">
-                                    {diff !== null ? (
-                                      <span
-                                        className={`font-semibold ${
-                                          good
-                                            ? "text-emerald-400"
-                                            : bad
-                                            ? "text-red-400"
-                                            : "text-slate-400"
-                                        }`}
-                                      >
-                                        {diff > 0 ? "+" : ""}
-                                        {diff.toFixed(1)}%
-                                      </span>
-                                    ) : (
-                                      <span className="text-slate-600">—</span>
-                                    )}
-                                  </td>
-                                  <td className="px-4 py-3 text-right whitespace-nowrap">
-                                    {c.rang > 0 && c.nb_communes > 0 ? (
-                                      <span className="font-mono text-xs">
-                                        <span className="text-white font-bold">
-                                          {c.rang}
-                                        </span>
-                                        <span className="text-slate-500">
-                                          {" "}
-                                          / {c.nb_communes}
-                                        </span>
-                                      </span>
-                                    ) : (
-                                      <span className="text-slate-600">—</span>
-                                    )}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
+                    <ComparaisonStrate comparison={comparison} nom={meta?.nom ?? initialInfo?.nom ?? ""} />
                   </>
                 )}
               </div>
@@ -2329,14 +2262,14 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                       </h2>
                       <p className="text-xs text-slate-500">
                         <span className="font-medium text-slate-400">Émissions GES</span> — émissions annuelles de gaz à effet de serre
-                        (en ktCO₂ équivalent) par secteur d&apos;activité, issues du bilan Ecolab / ADEME.
+                        (en tonnes de CO₂ équivalent, rapportées au nombre d&apos;habitants) par secteur d&apos;activité, issues du bilan Ecolab / ADEME.
                         {" "}<span className="font-medium text-slate-400">Mobilité domicile-travail</span> — part modale des
                         actifs selon leur mode de transport principal pour aller travailler (recensement INSEE via Ecolab).
                       </p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <GesSection ges={territoire.ges} />
-                      <MobiliteSection mobilite={territoire.mobilite} />
+                      <GesSection ges={territoire.ges} population={meta?.population ?? initialInfo?.population ?? null} reperes={reperes} />
+                      <MobiliteSection mobilite={territoire.mobilite} reperes={reperes} />
                     </div>
                   </>
                 )}
@@ -2429,6 +2362,14 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                                 <span className="text-slate-400 text-sm">°f (degrés français)</span>
                               </div>
                               <span className={`inline-block mt-1 text-sm font-semibold ${th.color}`}>{th.label}</span>
+                              {(() => {
+                                const r = repere(reperes, "eau_durete");
+                                return r ? (
+                                  <p className="text-xs text-slate-400 mt-1">
+                                    Moyenne {nomDept} {fmt.ratio(r.dept)} °f{r.fr != null ? ` · France ${fmt.ratio(r.fr)} °f` : ""}
+                                  </p>
+                                ) : null;
+                              })()}
                               {eau.physico_annee?.th_avg && eau.derniere_annee && eau.physico_annee.th_avg < eau.derniere_annee && (
                                 <p className="text-xs text-red-400 flex items-center gap-1 mt-1">
                                   <AlertCircle size={11} /> données de {eau.physico_annee.th_avg}
@@ -2880,13 +2821,21 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                           const color  = type === "maisons" ? "text-amber-400" : "text-blue-400";
                           const label  = type === "maisons" ? "Maisons" : "Appartements";
                           return (
-                            <div key={type} className="bg-slate-800 border border-slate-700 rounded-xl p-3">
-                              <p className={`text-xs font-semibold ${color} mb-1`}>{label} — {last.annee}</p>
+                            <div key={type} className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                              <p className={`text-xs font-semibold ${color} mb-1`}>{label} — {last.annee} · prix médian</p>
                               <p className="text-xl font-bold text-white">
                                 {new Intl.NumberFormat("fr-FR").format(last.prix_m2_median)} €/m²
                               </p>
+                              {(() => {
+                                const r = repere(reperes, type === "maisons" ? "prix_m2:Maison" : "prix_m2:Appartement");
+                                return r ? (
+                                  <p className="text-[11px] text-slate-400 mt-0.5">
+                                    Moyenne {nomDept} {fmt.eur(r.dept)}/m²{r.fr != null ? ` · France ${fmt.eur(r.fr)}/m²` : ""}
+                                  </p>
+                                ) : null;
+                              })()}
                               <p className="text-xs text-slate-500 mt-0.5">
-                                {last.nb} ventes · moy. {last.surface_moy} m²
+                                {last.nb} ventes{last.surface_moy ? ` · moy. ${last.surface_moy} m²` : ""}
                                 {diff !== null && (
                                   <span className={`ml-2 font-semibold ${diff >= 0 ? "text-rose-400" : "text-emerald-400"}`}>
                                     {diff >= 0 ? "+" : ""}{diff}% vs {prev!.annee}
@@ -3297,7 +3246,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                           <StatCard label="Évolution 10 ans" value={(pop.evol_10ans_pct > 0 ? "+" : "") + pop.evol_10ans_pct.toFixed(1)} unit="%" higherIsBetter size="sm" />
                         )}
                         {demo?.age_moyen != null && (
-                          <StatCard label="Âge moyen" value={demo.age_moyen.toFixed(1)} unit="ans" size="sm" />
+                          <StatCard label="Âge moyen" value={fmt.ratio(demo.age_moyen)} unit="ans" size="sm" subValue={texteRepere(reperes, repere(reperes, "age_moyen"), (n) => `${fmt.ratio(n)} ans`)} />
                         )}
                         {demo?.indice_vieillissement != null && (
                           <StatCard label="Indice vieillissement" value={demo.indice_vieillissement.toFixed(0)} unit="/100" size="sm" />
@@ -3306,10 +3255,10 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                           <StatCard label="Sex-ratio" value={demo.sex_ratio.toFixed(1)} unit="F/100H" size="sm" />
                         )}
                         {demo?.pct_immigres != null && (
-                          <StatCard label="Immigrés" value={demo.pct_immigres.toFixed(1)} unit="%" size="sm" />
+                          <StatCard label="Immigrés" value={fmt.ratio(demo.pct_immigres)} unit="%" size="sm" subValue={texteRepere(reperes, repere(reperes, "pct_immigres"), fmt.pct1)} />
                         )}
                         {demo?.pct_etrangers != null && (
-                          <StatCard label="Étrangers" value={demo.pct_etrangers.toFixed(1)} unit="%" size="sm" />
+                          <StatCard label="Étrangers" value={fmt.ratio(demo.pct_etrangers)} unit="%" size="sm" subValue={texteRepere(reperes, repere(reperes, "pct_etrangers"), fmt.pct1)} />
                         )}
                       </div>
 
@@ -3347,24 +3296,19 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
                           <h2 className="text-sm font-bold text-white mb-1">Répartition par tranche d&apos;âge</h2>
                           <p className="text-xs text-slate-500 mb-4">Source : INSEE Recensement de la Population {demo.annee}</p>
-                          <div className="space-y-2.5">
-                            {(Object.entries({
-                              "0–14 ans":  demo.tranches_age["0_14"],
-                              "15–29 ans": demo.tranches_age["15_29"],
-                              "30–44 ans": demo.tranches_age["30_44"],
-                              "45–59 ans": demo.tranches_age["45_59"],
-                              "60–74 ans": demo.tranches_age["60_74"],
-                              "75 ans +":  demo.tranches_age["75_plus"],
-                            }) as [string, number | null][]).map(([label, pct]) => pct != null && (
-                              <div key={label} className="flex items-center gap-3">
-                                <span className="text-xs text-slate-400 w-20 shrink-0">{label}</span>
-                                <div className="flex-1 bg-slate-800 rounded-full h-2.5">
-                                  <div className="bg-blue-500 h-2.5 rounded-full transition-all" style={{ width: `${Math.min(pct, 100)}%` }} />
-                                </div>
-                                <span className="text-xs font-mono text-slate-300 w-12 text-right">{pct?.toFixed(1)}%</span>
-                              </div>
-                            ))}
-                          </div>
+                          <BarresVsFrance
+                            format={fmt.pct1}
+                            max={35}
+                            refLabel={nomDept}
+                            items={([
+                              ["0–14 ans", "0_14"], ["15–29 ans", "15_29"], ["30–44 ans", "30_44"],
+                              ["45–59 ans", "45_59"], ["60–74 ans", "60_74"], ["75 ans +", "75_plus"],
+                            ] as const).flatMap(([label, k]) => {
+                              const v = demo.tranches_age[k];
+                              return v != null ? [{ label, valeur: v, fr: repere(reperes, `age:pct_${k}`)?.dept ?? null, couleur: "#8b5cf6" }] : [];
+                            })}
+                          />
+                          {reperes && <p className="mt-2 text-[11px] text-slate-500">Trait blanc : moyenne du département ({nomDept}).</p>}
                         </div>
                       )}
 
@@ -3374,8 +3318,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                           <h2 className="text-sm font-bold text-white mb-1">Revenus des ménages</h2>
                           <p className="text-xs text-slate-500 mb-4">Source : INSEE Filosofi {rev.annee} — revenu disponible par unité de consommation</p>
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            <StatCard label="Revenu médian" value={formatEuro(rev.revenu_median)} unit="/UC/an" size="sm" />
-                            {rev.taux_pauvrete != null && <StatCard label="Taux de pauvreté" value={rev.taux_pauvrete?.toFixed(1)} unit="%" size="sm" />}
+                            <StatCard label="Revenu médian" value={formatEuro(rev.revenu_median)} unit="/UC/an" size="sm" subValue={texteRepere(reperes, repere(reperes, "revenu_median"), fmt.eur)} />
+                            {rev.taux_pauvrete != null && <StatCard label="Taux de pauvreté" value={fmt.ratio(rev.taux_pauvrete)} unit="%" size="sm" subValue={texteRepere(reperes, repere(reperes, "taux_pauvrete"), fmt.pct1)} />}
                             {rev.gini != null && <StatCard label="Indice de Gini" value={rev.gini.toFixed(3)} unit="" size="sm" />}
                             {rev.revenu_q1 != null && <StatCard label="1er quartile (Q1)" value={formatEuro(rev.revenu_q1)} unit="/UC/an" size="sm" />}
                             {rev.revenu_q3 != null && <StatCard label="3e quartile (Q3)" value={formatEuro(rev.revenu_q3)} unit="/UC/an" size="sm" />}
@@ -3419,8 +3363,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                           <h2 className="text-sm font-bold text-white mb-1">Emploi et catégories socioprofessionnelles</h2>
                           <p className="text-xs text-slate-500 mb-4">Source : INSEE Recensement de la Population {emp.annee}</p>
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
-                            {emp.activite?.taux_activite != null && <StatCard label="Taux d'activité" value={emp.activite.taux_activite?.toFixed(1)} unit="%" size="sm" higherIsBetter />}
-                            {emp.activite?.taux_chomage != null && <StatCard label="Taux de chômage" value={emp.activite.taux_chomage?.toFixed(1)} unit="%" size="sm" />}
+                            {emp.activite?.taux_activite != null && <StatCard label="Taux d'activité" value={fmt.ratio(emp.activite.taux_activite)} unit="%" size="sm" subValue={texteRepere(reperes, ratio(reperes, "emploi_actifs", "emploi_pop1564"), fmt.pct1)} />}
+                            {emp.activite?.taux_chomage != null && <StatCard label="Taux de chômage" value={fmt.ratio(emp.activite.taux_chomage)} unit="%" size="sm" subValue={texteRepere(reperes, ratio(reperes, "emploi_chomeurs", "emploi_actifs"), fmt.pct1)} />}
                           </div>
 
                           {/* Évolution chômage / cadres sur les millésimes disponibles */}
@@ -3441,26 +3385,30 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                             </div>
                           )}
 
-                          {emp.csp && (
-                            <div className="space-y-2">
-                              {(Object.entries({
-                                "Cadres & professions intellectuelles": emp.csp.cadres,
-                                "Professions intermédiaires": emp.csp.prof_intermediaires,
-                                "Employés":     emp.csp.employes,
-                                "Ouvriers":     emp.csp.ouvriers,
-                                "Artisans / Chefs d'entreprise": emp.csp.artisans,
-                                "Agriculteurs": emp.csp.agriculteurs,
-                              }) as [string, number | null][]).map(([label, pct]) => pct != null && pct > 0 && (
-                                <div key={label} className="flex items-center gap-3">
-                                  <span className="text-xs text-slate-400 w-48 shrink-0">{label}</span>
-                                  <div className="flex-1 bg-slate-800 rounded-full h-2">
-                                    <div className="bg-violet-500 h-2 rounded-full" style={{ width: `${Math.min(pct, 100)}%` }} />
-                                  </div>
-                                  <span className="text-xs font-mono text-slate-300 w-12 text-right">{pct?.toFixed(1)}%</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                          {emp.csp && (() => {
+                            const tot = repere(reperes, "csp_actifs_total")?.dept;
+                            const ref = (k: string) => {
+                              const v = repere(reperes, `csp_actifs:${k}`)?.dept;
+                              return v != null && tot ? (v / tot) * 100 : null;
+                            };
+                            return (
+                              <BarresVsFrance
+                                format={fmt.pct1}
+                                max={50}
+                                refLabel={nomDept}
+                                items={([
+                                  ["Cadres & professions intellectuelles", emp.csp.cadres, "cadres"],
+                                  ["Professions intermédiaires", emp.csp.prof_intermediaires, "professions_intermediaires"],
+                                  ["Employés", emp.csp.employes, "employes"],
+                                  ["Ouvriers", emp.csp.ouvriers, "ouvriers"],
+                                  ["Artisans / Chefs d'entreprise", emp.csp.artisans, "artisans_commercants"],
+                                  ["Agriculteurs", emp.csp.agriculteurs, "agriculteurs"],
+                                ] as Array<[string, number | null, string]>)
+                                  .filter(([, v]) => v != null && v > 0)
+                                  .map(([label, v, k]) => ({ label, valeur: v!, fr: ref(k), couleur: "#8b5cf6" }))}
+                              />
+                            );
+                          })()}
                           {emp.diplomes && (
                             <div className="mt-5">
                               <h3 className="text-xs font-semibold text-slate-400 mb-3">Niveau de diplôme (pop. 15 ans + non scolarisée)</h3>
@@ -3580,9 +3528,9 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
 
                           {/* Statut d'occupation */}
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-                            {log.statut_occupation?.proprietaires != null && <StatCard label="Propriétaires" value={log.statut_occupation.proprietaires?.toFixed(1)} unit="%" size="sm" />}
-                            {log.statut_occupation?.locataires_priv != null && <StatCard label="Loc. privés" value={log.statut_occupation.locataires_priv?.toFixed(1)} unit="%" size="sm" />}
-                            {log.statut_occupation?.locataires_hlm != null && <StatCard label="HLM" value={log.statut_occupation.locataires_hlm?.toFixed(1)} unit="%" size="sm" />}
+                            {log.statut_occupation?.proprietaires != null && <StatCard label="Propriétaires" value={fmt.ratio(log.statut_occupation.proprietaires)} unit="%" size="sm" subValue={texteRepere(reperes, repere(reperes, "pct_proprietaires"), fmt.pct1)} />}
+                            {log.statut_occupation?.locataires_priv != null && <StatCard label="Loc. privés" value={fmt.ratio(log.statut_occupation.locataires_priv)} unit="%" size="sm" />}
+                            {log.statut_occupation?.locataires_hlm != null && <StatCard label="HLM" value={fmt.ratio(log.statut_occupation.locataires_hlm)} unit="%" size="sm" subValue={texteRepere(reperes, repere(reperes, "pct_hlm"), fmt.pct1)} />}
                             {log.surface_moyenne != null && <StatCard label="Surface moyenne" value={log.surface_moyenne?.toFixed(0)} unit="m²" size="sm" />}
                           </div>
 
@@ -3709,7 +3657,11 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                                 </div>
                                 <div className="text-right">
                                   <div className="text-sm font-bold text-white">{total}</div>
-                                  {densiteTotal > 0 && <div className="text-xs text-slate-500">{densiteTotal.toFixed(1)}/10k</div>}
+                                  {densiteTotal > 0 && <div className="text-xs text-slate-500">{fmt.ratio(densiteTotal)} /10k hab</div>}
+                                  {(() => {
+                                    const r = parHabitant(reperes, `equip:${cat}`);
+                                    return r ? <div className="text-[10px] text-slate-500">{nomDept} {fmt.ratio(r.dept)}{r.fr != null ? ` · France ${fmt.ratio(r.fr)}` : ""}</div> : null;
+                                  })()}
                                 </div>
                               </div>
                               <div className="flex flex-wrap gap-1.5">
@@ -3742,7 +3694,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       <StatCard label="Capacité totale" value={formatNumber(inseeServicesData.tourisme.cap_totale_lits)} unit="lits" size="sm" />
                       {inseeServicesData.tourisme.nb_hotels != null && <StatCard label="Hôtels" value={String(inseeServicesData.tourisme.nb_hotels)} size="sm" />}
-                      {inseeServicesData.tourisme.lits_pour_100hab != null && <StatCard label="Lits / 100 hab" value={inseeServicesData.tourisme.lits_pour_100hab?.toFixed(1)} size="sm" />}
+                      {inseeServicesData.tourisme.lits_pour_100hab != null && <StatCard label="Lits / 100 hab" value={fmt.ratio(inseeServicesData.tourisme.lits_pour_100hab)} size="sm" subValue={texteRepere(reperes, parHabitant(reperes, "tourisme_lits", 100), (n) => fmt.ratio(n))} />}
                     </div>
                     <p className="text-xs text-slate-500 mt-3">Source : INSEE · millésime {inseeServicesData.tourisme.annee}</p>
                   </div>
@@ -3780,12 +3732,12 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
 
                   // CSP barres horizontales
                   const cspData = [
-                    { name: "Cadres",             pct: csp.cadres ?? 0 },
-                    { name: "Prof. interméd.",    pct: csp.prof_intermediaires ?? 0 },
-                    { name: "Employés",           pct: csp.employes ?? 0 },
-                    { name: "Ouvriers",           pct: csp.ouvriers ?? 0 },
-                    { name: "Artisans / chefs",   pct: csp.artisans ?? 0 },
-                    { name: "Agriculteurs",       pct: csp.agriculteurs ?? 0 },
+                    { name: "Cadres",             pct: csp.cadres ?? 0, cle: "cadres" },
+                    { name: "Prof. interméd.",    pct: csp.prof_intermediaires ?? 0, cle: "professions_intermediaires" },
+                    { name: "Employés",           pct: csp.employes ?? 0, cle: "employes" },
+                    { name: "Ouvriers",           pct: csp.ouvriers ?? 0, cle: "ouvriers" },
+                    { name: "Artisans / chefs",   pct: csp.artisans ?? 0, cle: "artisans_commercants" },
+                    { name: "Agriculteurs",       pct: csp.agriculteurs ?? 0, cle: "agriculteurs" },
                   ].filter(d => (d.pct ?? 0) > 0).sort((a, b) => b.pct - a.pct);
 
                   // Emploi par grand secteur (pie)
@@ -3829,10 +3781,10 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
 
                       {/* KPIs marché du travail */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        {act.taux_activite    != null && <StatCard label="Taux d'activité"      value={act.taux_activite.toFixed(1)}    unit="%" size="sm" higherIsBetter />}
-                        {act.taux_chomage     != null && <StatCard label="Taux de chômage"      value={act.taux_chomage.toFixed(1)}     unit="%" size="sm" />}
-                        {act.taux_chomage_15_24 != null && <StatCard label="Chômage 15–24 ans"  value={act.taux_chomage_15_24.toFixed(1)} unit="%" size="sm" />}
-                        {empType.pct_salaries != null && <StatCard label="Part salariés"        value={empType.pct_salaries.toFixed(1)} unit="%" size="sm" higherIsBetter />}
+                        {act.taux_activite    != null && <StatCard label="Taux d'activité" value={fmt.ratio(act.taux_activite)} unit="%" size="sm" subValue={texteRepere(reperes, ratio(reperes, "emploi_actifs", "emploi_pop1564"), fmt.pct1)} />}
+                        {act.taux_chomage     != null && <StatCard label="Taux de chômage" value={fmt.ratio(act.taux_chomage)} unit="%" size="sm" subValue={texteRepere(reperes, ratio(reperes, "emploi_chomeurs", "emploi_actifs"), fmt.pct1)} />}
+                        {act.taux_chomage_15_24 != null && <StatCard label="Chômage 15–24 ans" value={fmt.ratio(act.taux_chomage_15_24)} unit="%" size="sm" subValue={texteRepere(reperes, ratio(reperes, "emploi_chomeurs_1524", "emploi_actifs_1524"), fmt.pct1)} />}
+                        {empType.pct_salaries != null && <StatCard label="Part salariés" value={fmt.ratio(empType.pct_salaries)} unit="%" size="sm" subValue={texteRepere(reperes, ratio(reperes, "emploi_salaries", "emploi_total_p"), fmt.pct1)} />}
                       </div>
 
                       {/* Évolution + Répartition pop 15-64 */}
@@ -3876,17 +3828,16 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
                             <h3 className="text-sm font-semibold text-white mb-0.5">Catégories socioprofessionnelles</h3>
                             <p className="text-xs text-slate-500 mb-4">Part des actifs 15–64 ans · {emp.annee}</p>
-                            <ResponsiveContainer width="100%" height={170}>
-                              <BarChart data={cspData} layout="vertical" margin={{ left: 0, right: 30 }}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" horizontal={false} />
-                                <XAxis type="number" tick={{ fontSize: 10, fill: "#94a3b8" }} unit="%" domain={[0, 'auto']} />
-                                <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: "#94a3b8" }} width={110} />
-                                <Tooltip {...TT} formatter={(v: any) => `${(v as number).toFixed(1)}%`} />
-                                <Bar dataKey="pct" fill="#8b5cf6" radius={[0, 3, 3, 0]}>
-                                  <LabelList dataKey="pct" position="right" formatter={(v: any) => `${(v as number).toFixed(1)}%`} style={{ fontSize: 10, fill: "#94a3b8" }} />
-                                </Bar>
-                              </BarChart>
-                            </ResponsiveContainer>
+                            <BarresVsFrance
+                              format={fmt.pct1}
+                              max={50}
+                              refLabel={nomDept}
+                              items={cspData.map((d) => {
+                                const tot = repere(reperes, "csp_actifs_total")?.dept;
+                                const v = repere(reperes, `csp_actifs:${d.cle}`)?.dept;
+                                return { label: d.name, valeur: d.pct, fr: v != null && tot ? (v / tot) * 100 : null, couleur: "#8b5cf6" };
+                              })}
+                            />
                           </div>
                         )}
 
@@ -3959,21 +3910,25 @@ export function CommuneDetailClient({ codeInsee, initialFinTab }: CommuneDetailC
                                 </PieChart>
                               </ResponsiveContainer>
                             </div>
-                            <div className="flex-1 space-y-2">
-                              {sectData.map(d => (
-                                <div key={d.name}>
-                                  <div className="flex items-center justify-between mb-0.5">
-                                    <div className="flex items-center gap-1.5">
-                                      <div className="w-2 h-2 rounded-xs" style={{ background: d.fill }} />
-                                      <span className="text-xs text-slate-300">{d.name}</span>
-                                    </div>
-                                    <span className="text-xs font-mono text-slate-400">{d.pct?.toFixed(1)}%</span>
-                                  </div>
-                                  <div className="w-full bg-slate-800 rounded-full h-1">
-                                    <div className="h-1 rounded-full" style={{ width: `${d.pct}%`, background: d.fill }} />
-                                  </div>
-                                </div>
-                              ))}
+                            <div className="flex-1">
+                              {(() => {
+                                const ks = ["agriculture", "industrie", "construction", "commerce_services", "public_enseignement_sante"];
+                                const tot = ks.reduce((t, k) => t + (repere(reperes, `emploi_secteur:${k}`)?.dept ?? 0), 0);
+                                const ref = (name: string) => {
+                                  const k = Object.entries(SECT_LABELS).find(([, v]) => v === name)?.[0];
+                                  const cle = k === "public_edu_sante" ? "public_enseignement_sante" : k;
+                                  const v = cle ? repere(reperes, `emploi_secteur:${cle}`)?.dept : null;
+                                  return v != null && tot ? (v / tot) * 100 : null;
+                                };
+                                return (
+                                  <BarresVsFrance
+                                    format={fmt.pct1}
+                                    max={100}
+                                    refLabel={nomDept}
+                                    items={sectData.map((d) => ({ label: d.name, valeur: d.pct, fr: ref(d.name), couleur: d.fill }))}
+                                  />
+                                );
+                              })()}
                             </div>
                           </div>
                         </div>
