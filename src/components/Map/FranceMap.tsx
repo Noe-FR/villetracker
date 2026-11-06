@@ -21,40 +21,89 @@ export interface CommuneMapInfo {
   touristique?: boolean;
 }
 
+export interface DeptActif {
+  code: string;
+  nom: string;
+}
+
 interface Props {
   selectedCode: string | null;
   onSelectCommune: (info: CommuneMapInfo) => void;
+  /** Marges (px) laissées libres par le cadrage sur la France : encart, vignettes… */
+  paddingTopLeft?: [number, number];
+  paddingBottomRight?: [number, number];
+  /** Département zoomé (null au retour à la vue France) */
+  onActiveDeptChange?: (d: DeptActif | null) => void;
+  /** Incrémenté par le parent pour revenir à la vue France */
+  resetKey?: number;
 }
 
-const FRANCE_BOUNDS = L.latLngBounds([41.2, -5.5], [51.3, 9.8]);
+// France métropolitaine (cadrage) et zone de navigation, plus large pour
+// laisser la place à l'encart d'accueil à gauche de la carte.
+const METROPOLE = L.latLngBounds([41.3, -5.2], [51.1, 9.6]);
+const NAVIGATION = L.latLngBounds([36, -22], [55, 22]);
 const COMMUNE_ZOOM = 9;
+const VOL = { duration: 0.9, easeLinearity: 0.2 };
 const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 3 });
 
 export function communeStyle(code: string, sel: string | null): L.PathOptions {
   const s = code === sel;
   return {
-    fillColor: s ? "#1d4ed8" : "#93c5fd",
-    fillOpacity: s ? 0.65 : 0.30,
-    color: s ? "#1d4ed8" : "#3b82f6",
-    weight: s ? 2.5 : 1.2,
+    fillColor: s ? "#60a5fa" : "#3b82f6",
+    fillOpacity: s ? 0.6 : 0.16,
+    color: s ? "#bfdbfe" : "#60a5fa",
+    weight: s ? 2.5 : 0.7,
+    opacity: s ? 1 : 0.7,
   };
 }
 
-function deptStyle(): L.PathOptions {
-  return { fillColor: "#3b82f6", fillOpacity: 0.07, color: "#3b82f6", weight: 1.5 };
+// Départements : contours fins sur fond sombre ; le département actif est
+// mis en avant, les autres atténués.
+function deptStyle(code: string, actif: string | null): L.PathOptions {
+  if (!actif) return { fillColor: "#3b82f6", fillOpacity: 0.07, color: "#60a5fa", weight: 1, opacity: 0.8 };
+  return code === actif
+    ? { fillColor: "#3b82f6", fillOpacity: 0, color: "#bfdbfe", weight: 2.5, opacity: 1 }
+    : { fillColor: "#020617", fillOpacity: 0.35, color: "#60a5fa", weight: 0.8, opacity: 0.25 };
 }
 
-function MapLayers({ selectedCode, onSelectCommune }: Props) {
+function MapLayers({
+  selectedCode, onSelectCommune, paddingTopLeft = [20, 20], paddingBottomRight = [20, 20],
+  onActiveDeptChange, resetKey = 0,
+}: Props) {
   const map = useMap();
 
   const onSelectRef     = useRef(onSelectCommune);
+  const onActiveRef     = useRef(onActiveDeptChange);
   const selectedRef     = useRef(selectedCode);
   const deptLayerRef    = useRef<L.GeoJSON | null>(null);
   const communeLayerRef = useRef<L.GeoJSON | null>(null);
   const activeDeptRef   = useRef<string | null>(null);
   const loadCommunesRef = useRef<(code: string) => void>(() => {});
+  const paddingRef      = useRef({ paddingTopLeft, paddingBottomRight });
 
   useEffect(() => { onSelectRef.current = onSelectCommune; }, [onSelectCommune]);
+  useEffect(() => { onActiveRef.current = onActiveDeptChange; }, [onActiveDeptChange]);
+  useEffect(() => { paddingRef.current = { paddingTopLeft, paddingBottomRight }; }, [paddingTopLeft, paddingBottomRight]);
+
+  const restylerDepts = () =>
+    deptLayerRef.current?.setStyle((f) => deptStyle(f?.properties?.code ?? "", activeDeptRef.current));
+
+  // Cadrage initial sur la métropole, en tenant compte des marges
+  useEffect(() => {
+    map.fitBounds(METROPOLE, { ...paddingRef.current, animate: false });
+  }, [map]);
+
+  // Retour à la vue France (bouton du parent)
+  useEffect(() => {
+    if (!resetKey) return;
+    if (communeLayerRef.current && map.hasLayer(communeLayerRef.current)) map.removeLayer(communeLayerRef.current);
+    communeLayerRef.current = null;
+    activeDeptRef.current = null;
+    restylerDepts();
+    onActiveRef.current?.(null);
+    map.flyToBounds(METROPOLE, { ...paddingRef.current, ...VOL });
+   
+  }, [resetKey, map]);
 
   useEffect(() => {
     selectedRef.current = selectedCode;
@@ -72,6 +121,13 @@ function MapLayers({ selectedCode, onSelectCommune }: Props) {
         communeLayerRef.current = null;
       }
       activeDeptRef.current = deptCode;
+      restylerDepts();
+      let nomDept = deptCode;
+      deptLayerRef.current?.eachLayer((l) => {
+        const p = (l as L.Path & { feature?: GeoJSON.Feature }).feature?.properties;
+        if (p?.code === deptCode) nomDept = p.nom ?? deptCode;
+      });
+      onActiveRef.current?.({ code: deptCode, nom: nomDept });
 
       api.getCommunesByDept(deptCode).then((data) => {
         if (activeDeptRef.current !== deptCode) return;
@@ -89,7 +145,7 @@ function MapLayers({ selectedCode, onSelectCommune }: Props) {
             (fl as L.Path).on({
               mouseover(e) {
                 if (code !== selectedRef.current)
-                  (e.target as L.Path).setStyle({ fillOpacity: 0.45, fillColor: "#2563eb", weight: 1.5 });
+                  (e.target as L.Path).setStyle({ fillOpacity: 0.42, fillColor: "#60a5fa", weight: 1.5, opacity: 1 });
               },
               mouseout(e) {
                 (e.target as L.Path).setStyle(communeStyle(code, selectedRef.current));
@@ -110,34 +166,39 @@ function MapLayers({ selectedCode, onSelectCommune }: Props) {
             });
 
             fl.bindTooltip(
-              `<b>${nom}</b>${pop ? `<br/><span style="color:#64748b;font-size:11px">${new Intl.NumberFormat("fr-FR").format(pop)} hab.</span>` : ""}`,
+              `<b>${nom}</b>${pop ? `<br/><span style="color:#94a3b8;font-size:11px">${new Intl.NumberFormat("fr-FR").format(pop)} hab.</span>` : ""}`,
               { sticky: true, className: "map-tooltip", direction: "auto" }
             );
           },
         });
 
         communeLayerRef.current = layer;
-        if (map.getZoom() >= COMMUNE_ZOOM) {
-          layer.addTo(map);
-        } else {
-          // On mobile, fitBounds may zoom below COMMUNE_ZOOM due to small viewport;
-          // force zoom up so the zoomend handler adds the layer.
-          map.setZoom(COMMUNE_ZOOM);
-        }
+        // Ajoutée tout de suite si le zoom est atteint, sinon par le
+        // gestionnaire « zoomend » à la fin du vol en cours.
+        if (map.getZoom() >= COMMUNE_ZOOM - 0.01) layer.addTo(map);
       }).catch(() => {
-        if (activeDeptRef.current === deptCode) activeDeptRef.current = null;
+        // Communes indisponibles (département absent de la base, API en
+        // panne) : on sort proprement du mode « département actif », sinon
+        // les survols restaient figés en surbrillance.
+        if (activeDeptRef.current !== deptCode) return;
+        activeDeptRef.current = null;
+        restylerDepts();
+        onActiveRef.current?.(null);
       });
     };
+   
   }, [map]);
 
   useEffect(() => {
     const handleMove = () => {
       const z = map.getZoom();
-      if (z < COMMUNE_ZOOM) {
-        if (communeLayerRef.current) {
-          if (map.hasLayer(communeLayerRef.current)) map.removeLayer(communeLayerRef.current);
+      if (z < COMMUNE_ZOOM - 0.01) {
+        if (communeLayerRef.current || activeDeptRef.current) {
+          if (communeLayerRef.current && map.hasLayer(communeLayerRef.current)) map.removeLayer(communeLayerRef.current);
           communeLayerRef.current = null;
           activeDeptRef.current = null;
+          restylerDepts();
+          onActiveRef.current?.(null);
         }
       } else {
         if (communeLayerRef.current && !map.hasLayer(communeLayerRef.current))
@@ -146,6 +207,7 @@ function MapLayers({ selectedCode, onSelectCommune }: Props) {
     };
     map.on("zoomend", handleMove);
     return () => { map.off("zoomend", handleMove); };
+   
   }, [map]);
 
   // Departments layer from static CDN
@@ -160,31 +222,40 @@ function MapLayers({ selectedCode, onSelectCommune }: Props) {
         const layer = L.geoJSON(data as GeoJSON.GeoJsonObject, {
           // @ts-ignore
           renderer: canvasRenderer,
-          style: deptStyle,
+          style: (f) => deptStyle(f?.properties?.code ?? "", activeDeptRef.current),
           onEachFeature(feature, fl) {
             const code: string = feature.properties?.code ?? "";
             const nom: string  = feature.properties?.nom ?? "";
 
             (fl as L.Path).on({
               mouseover(e) {
-                if (map.getZoom() < COMMUNE_ZOOM) {
-                  (e.target as L.Path).setStyle({ fillOpacity: 0.25, weight: 2.5, color: "#1d4ed8" });
+                if (!activeDeptRef.current) {
+                  (e.target as L.Path).setStyle({ fillOpacity: 0.28, weight: 2, color: "#93c5fd", opacity: 1 });
                   (e.target as L.Path).bringToFront();
                 }
               },
               mouseout(e) {
-                if (map.getZoom() < COMMUNE_ZOOM) layer.resetStyle(e.target as L.Layer);
+                if (!activeDeptRef.current) (e.target as L.Path).setStyle(deptStyle(code, null));
               },
               click(e) {
                 loadCommunesRef.current(code);
                 try {
-                  map.fitBounds((e.target as L.Polygon).getBounds(), { padding: [40, 40], maxZoom: 11 });
+                  // Vol vers le département, au moins jusqu'au zoom où les communes
+                  // s'affichent (sinon la fin du vol annulerait la sélection).
+                  const bounds = (e.target as L.Polygon).getBounds();
+                  // L'encart d'accueil s'efface pendant l'exploration : seule la
+                  // marge de droite (vignettes) reste occupée.
+                  const droite = paddingRef.current.paddingBottomRight[0];
+                  const pad = L.point(droite + 60, 80);
+                  const zoom = Math.min(11, Math.max(COMMUNE_ZOOM, map.getBoundsZoom(bounds, false, pad)));
+                  const centre = map.unproject(map.project(bounds.getCenter(), zoom).add([droite / 2, 0]), zoom);
+                  map.flyTo(centre, zoom, VOL);
                 } catch { /* empty */ }
               },
             });
 
             fl.bindTooltip(
-              `<b>${nom}</b> <span style="color:#64748b;font-size:11px">(${code})</span>`,
+              `<b>${nom}</b> <span style="color:#94a3b8;font-size:11px">(${code})</span>`,
               { sticky: true, className: "map-tooltip", direction: "auto" }
             );
           },
@@ -212,7 +283,7 @@ function MapLayers({ selectedCode, onSelectCommune }: Props) {
     api.getCommuneGeo(selectedCode).then((geo) => {
       if (geo.geometry) {
         const bounds = L.geoJSON({ type: "Feature", geometry: geo.geometry as GeoJSON.Geometry, properties: {} } as GeoJSON.Feature).getBounds();
-        if (bounds.isValid()) map.fitBounds(bounds, { padding: [60, 60] });
+        if (bounds.isValid()) map.flyToBounds(bounds, { padding: [60, 60], ...VOL });
       }
       if (geo.departement_code) loadCommunesRef.current(geo.departement_code);
     }).catch(console.error);
@@ -222,17 +293,18 @@ function MapLayers({ selectedCode, onSelectCommune }: Props) {
   return null;
 }
 
-export function FranceMap({ selectedCode, onSelectCommune }: Props) {
+export function FranceMap(props: Props) {
   return (
     <MapContainer
       center={[46.5, 2.3]}
       zoom={6}
-      minZoom={5}
+      minZoom={4.5}
       maxZoom={16}
-      maxBounds={FRANCE_BOUNDS}
+      zoomSnap={0.25}
+      maxBounds={NAVIGATION}
       maxBoundsViscosity={1.0}
       zoomControl={false}
-      className="h-full w-full"
+      className="h-full w-full carte-sombre"
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributeurs'
@@ -240,7 +312,7 @@ export function FranceMap({ selectedCode, onSelectCommune }: Props) {
         maxZoom={19}
       />
       <ZoomControl position="bottomright" />
-      <MapLayers selectedCode={selectedCode} onSelectCommune={onSelectCommune} />
+      <MapLayers {...props} />
     </MapContainer>
   );
 }
