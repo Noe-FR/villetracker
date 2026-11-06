@@ -2,7 +2,7 @@ import type {
   CommuneFinances, CommuneComparison, ComptesData, FiscaliteData,
   MarchesData, EnergieData, TerritoireData, FiscaliteProData,
   ElusData, HistoriqueElections, ImmobilierData, DvfEvolutionData,
-  DvfTransactionsData, DvfMapData, EauData, EconomieData,
+  DvfTransactionsData, DvfMapData, EauData, EconomieData, CommuneSeo, ComparaisonDepartements, ReperesDepartement,
 } from "../types";
 
 // Tous les appels passent par les Route Handlers Next.js.
@@ -27,6 +27,13 @@ export interface SearchResult {
   codes_postaux?: string[];
 }
 
+export interface DepartementSearchResult {
+  code: string;
+  nom: string | null;
+  population: number | null;
+  nb_communes: number;
+}
+
 export interface CommuneGeoResult {
   code_insee: string;
   nom: string;
@@ -43,7 +50,7 @@ const communeData = (codeInsee: string, tab: string, year?: number, page?: numbe
 
 export const api = {
   searchCommunes: (q: string, limit = 10) =>
-    fetchJson<{ results: SearchResult[]; total: number }>(
+    fetchJson<{ results: SearchResult[]; total: number; departements?: DepartementSearchResult[] }>(
       `${BASE}/geo/search?q=${encodeURIComponent(q)}&limit=${limit}`
     ),
 
@@ -55,6 +62,17 @@ export const api = {
   getCommuneGeo: (codeInsee: string) =>
     fetchJson<CommuneGeoResult>(
       `${BASE}/geo/commune/${codeInsee}?geometry=true`
+    ),
+
+  getReperesDepartement: (code: string) =>
+    fetchJson<ReperesDepartement>(`${BASE}/departements/${encodeURIComponent(code)}/reperes`),
+
+  getDepartementsComparaison: () =>
+    fetchJson<ComparaisonDepartements>(`${BASE}/departements/comparaison`),
+
+  getGeneralTab: (codeInsee: string, year?: number) =>
+    fetchJson<CommuneSeo>(
+      `${BASE}/commune/${codeInsee}?tab=general${year ? `&year=${year}` : ""}`
     ),
 
   getFinancesTab: (codeInsee: string, year = 2023) =>

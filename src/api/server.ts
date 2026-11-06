@@ -2,7 +2,7 @@ import type {
   CommuneFinances, CommuneComparison, ComptesData, FiscaliteData,
   MarchesData, EnergieData, TerritoireData, FiscaliteProData,
   ElusData, HistoriqueElections, ImmobilierData, DvfEvolutionData,
-  DvfTransactionsData, DvfMapData, EauData,
+  DvfTransactionsData, DvfMapData, EauData, CommuneSeo, DepartementData, ComparaisonDepartements, ReperesDepartement,
 } from "../types";
 import type { SearchResult } from "./client";
 
@@ -51,15 +51,45 @@ export const serverApi = {
       departement_code?: string; departement_nom?: string; geometry?: unknown;
     }>(`/geo/commune/${codeInsee}?geometry=true`),
 
-  // Index léger (sans géométries) — alimente le sitemap et les pages d'index.
-  getCommunesIndex: (dept?: string) =>
+  // Index léger (sans géométries). Sans argument : toutes les communes.
+  // `dept` : un département, avec lastmod réel (sitemaps).
+  // `limit` : les N plus peuplées (France entière, ou du département).
+  getCommunesIndex: (dept?: string, limit?: number) =>
     fetchJson<{
       total: number;
       communes: Array<{
         code_insee: string; nom: string; population: number | null;
         departement_code: string; departement_nom: string; region_nom: string;
+        tranche_population: string | null; lastmod?: string | null;
       }>;
-    }>(`/geo/communes/index${dept ? `?dept=${encodeURIComponent(dept)}` : ""}`),
+    }>(`/geo/communes/index?${new URLSearchParams({
+      ...(dept ? { dept } : {}),
+      ...(limit ? { limit: String(limit) } : {}),
+    })}`),
+
+  // Page département : agrégats, comparaisons France, classements, communes.
+  getDepartement: (code: string) =>
+    fetchJson<DepartementData>(`/geo/departement/${encodeURIComponent(code)}`),
+
+  // Repères département + France pour la fiche commune (léger).
+  getReperesDepartement: (code: string) =>
+    fetchJson<ReperesDepartement>(`/geo/departement/${encodeURIComponent(code)}/reperes`),
+
+  // Tous les départements sur une sélection d'indicateurs (onglet Comparaison).
+  getDepartementsComparaison: () =>
+    fetchJson<ComparaisonDepartements>(`/geo/departements/comparaison`),
+
+  // Codes des départements ayant au moins une commune, triés (sitemaps).
+  getDepartementCodes: async (): Promise<string[]> => {
+    const { communes } = await serverApi.getCommunesIndex();
+    return [...new Set(communes.map((c) => c.departement_code).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, "fr"));
+  },
+
+  // Résumé de l'onglet « Général » (chiffres clés + maillage interne).
+  // `annee` optionnel : chaque source retombe sur sa dernière année <= annee.
+  getCommuneSeo: (codeInsee: string, annee?: number) =>
+    fetchJson<CommuneSeo>(`/geo/commune/${codeInsee}/seo${annee ? `?annee=${annee}` : ""}`),
 
   getCommunesByDept: (deptCode: string) =>
     fetchJson<GeoJSON.FeatureCollection>(`/geo/communes/departement/${deptCode}`),
