@@ -3266,7 +3266,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
                       {(pop.en_qpv || pop.en_zrr || pop.en_frr) && (
                         <div className="flex gap-2 flex-wrap">
                           {pop.en_qpv && <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-900/40 text-orange-300 border border-orange-800">QPV — Quartier prioritaire politique de la ville</span>}
-                          {pop.en_zrr && <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-900/40 text-emerald-300 border border-emerald-800">ZRR — Zone de revitalisation rurale</span>}
+                          {pop.en_zrr && <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-900/40 text-emerald-300 border border-emerald-800">Ex-ZRR — avantages maintenus jusqu’à fin 2027</span>}
                           {pop.en_frr && <span className="px-3 py-1 rounded-full text-xs font-semibold bg-teal-900/40 text-teal-300 border border-teal-800">FRR — France Ruralités Revitalisation</span>}
                         </div>
                       )}
