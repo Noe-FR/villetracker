@@ -94,8 +94,10 @@ export default async function Page({ params }: Props) {
   // sans ça la page ne sert qu'un squelette, illisible pour tout crawler qui
   // n'exécute pas le JavaScript. En cas d'échec le client reprend la main.
   let initialFinTab = null;
+  let initialYear = INITIAL_YEAR;
   try {
-    initialFinTab = await buildFinancesTab(code, INITIAL_YEAR);
+    initialYear = (await serverApi.getAvailableYears()).latest;
+    initialFinTab = await buildFinancesTab(code, initialYear);
   } catch {
     // source indisponible — la page se charge côté client comme avant
   }
@@ -117,6 +119,7 @@ export default async function Page({ params }: Props) {
       <CommunePageClient
         codeInsee={code}
         initialFinTab={initialFinTab}
+        initialYear={initialYear}
         initialInfo={info}
         initialSeo={seo}
       />

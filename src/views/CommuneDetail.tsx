@@ -41,7 +41,7 @@ import type {
   CommuneSeo,
 } from "../types";
 import { useApi } from "../hooks/useApi";
-import { INITIAL_YEAR } from "../constants";
+import { INITIAL_YEAR, type AnneesDisponibles } from "../constants";
 import { GeneralContent } from "../components/commune/GeneralContent";
 import { BarresVsFrance, EcartChip, Panel } from "../components/ui/kit";
 import { fmt } from "../utils/texte";
@@ -1117,14 +1117,7 @@ const KEY_STATS = [
 ];
 
 // Années affichées dans le sélecteur : de l'année courante jusqu'à 2017
-const ALL_YEARS = Array.from({ length: 10 }, (_, i) => 2026 - i); // [2026 … 2017]
-
-// Max par dataset (contraintes sources)
-const MAX_COMPTABLE  = 2023; // Grand livre / fiscalité locale DGFiP
-const MAX_MARCHES    = 2023; // DECP
-const MAX_ENERGIE    = 2022; // Agence ORE
-const MAX_FISCPRO    = 2022; // Fiscalité pro DGFiP
-const MAX_IMMO       = 2024; // DVF tabular
+const ALL_YEARS = Array.from({ length: new Date().getFullYear() - 2016 }, (_, i) => new Date().getFullYear() - i);
 
 function LoadingBlock({ label }: { label: string }) {
   return (
@@ -1236,22 +1229,29 @@ interface CommuneDetailClientProps {
   initialFinances?: unknown;
   // Payload de l'onglet finances préchargé par le serveur (voir page.tsx).
   initialFinTab?: unknown;
+  // Année de ce payload : dernière année financière connue de l'API.
+  initialYear?: number;
   // Données initiales de l'onglet « Général », calculées côté serveur (page.tsx).
   initialInfo?: CommuneInfo | null;
   initialSeo?: CommuneSeo | null;
 }
 
-export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, initialSeo }: CommuneDetailClientProps) {
-  const [year, setYear] = useState(INITIAL_YEAR);
+export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = INITIAL_YEAR, initialInfo, initialSeo }: CommuneDetailClientProps) {
+  const [year, setYear] = useState(initialYear);
 
   // Années effectives par dataset — clamp sur le max disponible de chaque source
-  const [finLatest, setFinLatest] = useState(INITIAL_YEAR);
+  const [finLatest, setFinLatest] = useState(initialYear);
   const effFin     = Math.min(year, finLatest);
-  const effComp    = Math.min(year, MAX_COMPTABLE);
-  const effMarches = Math.min(year, MAX_MARCHES);
-  const effEnergie = Math.min(year, MAX_ENERGIE);
-  const effFiscPro = Math.min(year, MAX_FISCPRO);
-  const effImmo    = Math.min(year, MAX_IMMO);
+  const [maxParJeu, setMaxParJeu] = useState(
+    () => (initialFinTab as { years?: AnneesDisponibles } | null | undefined)?.years?.max ?? {},
+  );
+  const borne = (jeu: keyof typeof maxParJeu) => Math.min(year, maxParJeu[jeu] ?? finLatest);
+  const effComp    = borne("comptable");
+  const effFisc    = borne("fiscalite");
+  const effMarches = borne("marches");
+  const effEnergie = borne("energie");
+  const effFiscPro = borne("fiscalite_pro");
+  const effImmo    = borne("immobilier");
   // « Général » par défaut ; sans données serveur (API en panne), on garde Finances.
   const [tab, setTab] = useState<Tab>(initialInfo ? "general" : "finances");
   const tabsNavRef = useRef<HTMLElement>(null);
@@ -1344,7 +1344,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
     `finances:${codeInsee}:${effFin}`,
     // Donnée serveur : valable uniquement pour l'année initiale, au-delà le
     // client refait l'appel normalement.
-    effFin === INITIAL_YEAR
+    effFin === initialYear
       ? (initialFinTab as Awaited<ReturnType<typeof api.getFinancesTab>> | undefined)
       : undefined
   );
@@ -1370,9 +1370,10 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
       // Année par défaut fixée dès que les années disponibles sont chargées.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFinLatest(finTab.years.latest);
+      if (finTab.years.max) setMaxParJeu(finTab.years.max);
       setYear(finTab.years.latest);
     }
-  }, [finTab?.years?.latest]);
+  }, [finTab?.years?.latest, finTab?.years?.max]);
 
   const financialScore: FinancialScore | null = scoreRaw
     ? scoreFromApi(scoreRaw as ScoreApiResponse)
@@ -1389,9 +1390,9 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
   );
 
   const { data: fiscalite } = useApi(
-    () => api.getFiscalite(codeInsee!, effComp),
-    [codeInsee, effComp],
-    `fiscalite:${codeInsee}:${effComp}`
+    () => api.getFiscalite(codeInsee!, effFisc),
+    [codeInsee, effFisc],
+    `fiscalite:${codeInsee}:${effFisc}`
   );
 
   const [marchesPage, setMarchesPage] = useState(1);
@@ -1488,7 +1489,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
     `dvfEvo:${codeInsee}`
   );
 
-  const effTx = Math.min(Math.max(year, 2020), 2025);
+  const effTx = Math.max(effImmo, 2021);
   const [dvfTxPage, setDvfTxPage]       = useState(1);
   const [dvfTxPageSize, setDvfTxPageSize] = useState(25);
   const [dvfTxSortBy, setDvfTxSortBy]   = useState<"date"|"surface"|"prix"|"prix_m2">("date");
@@ -3043,7 +3044,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
                   </div>
                 )}
 
-                {/* ── Loyers de marché (données 2023) ─── */}
+                {/* ── Loyers de marché  ─── */}
                 {errorImmo && (
                   <div className="flex items-center gap-2 text-amber-400 bg-amber-900/20 border border-amber-800 rounded-xl p-4 text-sm">
                     <AlertCircle size={16} /> Pas de données de loyers pour cette commune.
@@ -3054,8 +3055,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
                     <h2 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
                       <Building2 size={15} className="text-emerald-400" />
                       Loyers de marché
-                      <span className="text-xs font-normal text-slate-400 ml-1">données 2023</span>
-                      {year !== 2023 && <StaleDataBadge selected={year} effective={2023} />}
+                      {immo.annee_loyer && <span className="text-xs font-normal text-slate-400 ml-1">données {immo.annee_loyer}</span>}
+                      {immo.annee_loyer && year !== immo.annee_loyer && <StaleDataBadge selected={year} effective={immo.annee_loyer} />}
                     </h2>
                     <p className="text-xs text-slate-500 mb-5">Source : Carte des loyers — Ministère de la Transition écologique</p>
                     <div className="grid grid-cols-2 gap-3">
@@ -3088,7 +3089,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
                       <span className="text-xs font-normal text-slate-400">
                         — {fiscalite.intercommunalite || "—"}
                       </span>
-                      <StaleDataBadge selected={year} effective={effComp} />
+                      <StaleDataBadge selected={year} effective={effFisc} />
                     </h2>
                     <div className="space-y-5">
                       {/* TFB */}
@@ -3180,7 +3181,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
                   <div className="flex items-center gap-2 text-amber-400 bg-amber-900/20 border border-amber-800 rounded-xl p-4 text-sm">
                     <AlertCircle size={16} />
                     {errorComptes} — les balances DGFiP couvrent uniquement les
-                    exercices 2013–2023.
+                    exercices 2017 à {maxParJeu.comptable ?? finLatest}.
                   </div>
                 )}
                 {comptes && (
@@ -3274,7 +3275,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialInfo, ini
                       {/* Courbe historique */}
                       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
                         <h2 className="text-sm font-bold text-white mb-1">Évolution de la population</h2>
-                        <p className="text-xs text-slate-500 mb-4">Source : INSEE — séries historiques 1876→2023</p>
+                        <p className="text-xs text-slate-500 mb-4">Source : INSEE — séries historiques depuis 1876</p>
                         <ResponsiveContainer width="100%" height={200}>
                           <LineChart data={pop.historique}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />

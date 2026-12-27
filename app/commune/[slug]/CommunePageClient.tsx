@@ -13,11 +13,13 @@ import { CommuneDetailClient } from "@/src/views/CommuneDetail";
 export function CommunePageClient({
   codeInsee,
   initialFinTab,
+  initialYear,
   initialInfo,
   initialSeo,
 }: {
   codeInsee: string;
   initialFinTab?: unknown;
+  initialYear?: number;
   initialInfo?: CommuneInfo | null;
   initialSeo?: CommuneSeo | null;
 }) {
@@ -25,6 +27,7 @@ export function CommunePageClient({
     <CommuneDetailClient
       codeInsee={codeInsee}
       initialFinTab={initialFinTab}
+      initialYear={initialYear}
       initialInfo={initialInfo}
       initialSeo={initialSeo}
     />
