@@ -36,7 +36,7 @@ export function SearchBar({ onSelect, taille = "md", className = "w-72" }: Props
 
   const search = (q: string) => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    if (q.trim().length < 2) { setResults([]); setDepts([]); setOpen(false); return; }
+    if (!q.trim()) { setResults([]); setDepts([]); setOpen(false); return; }
 
     timerRef.current = setTimeout(async () => {
       setLoading(true);
