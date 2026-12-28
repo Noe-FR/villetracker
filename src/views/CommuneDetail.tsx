@@ -743,9 +743,9 @@ function AlternanceTimeline({
                 <div className="hidden sm:flex h-4 w-28 shrink-0 rounded overflow-hidden gap-px">
                   {e.nuances
                     .filter((n) => (n.pct_voix ?? 0) > 0)
-                    .map((n) => (
+                    .map((n, i) => (
                       <div
-                        key={n.nuance}
+                        key={`${n.nuance}-${i}`}
                         style={{
                           width: `${n.pct_voix ?? 0}%`,
                           backgroundColor: n.couleur,
@@ -868,10 +868,10 @@ function ResultatsBarChart({
 
       {/* Barres horizontales */}
       <div className="space-y-3">
-        {nuances.map((n) => {
+        {nuances.map((n, i) => {
           const pct = maxVoix > 0 ? ((n.nb_voix ?? 0) / maxVoix) * 100 : 0;
           return (
-            <div key={n.nuance}>
+            <div key={`${n.nuance}-${i}`}>
               <div className="flex items-baseline justify-between text-xs mb-1">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <div
