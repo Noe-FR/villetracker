@@ -14,11 +14,15 @@ interface AgregatsData {
   name: string;
   eph: number;
   montant: number;
+  /** Valeur €/hab de comparaison facultative (ex. France) */
+  ref_eph?: number | null;
 }
 
 interface Props {
   data: AgregatsData[];
   mode: "eph" | "montant";
+  /** Nom de la valeur de comparaison (barre grise), en €/hab seulement */
+  referenceLabel?: string;
 }
 
 const CustomTooltip = ({
@@ -28,11 +32,12 @@ const CustomTooltip = ({
   mode,
 }: {
   active?: boolean;
-  payload?: Array<{ value: number }>;
+  payload?: Array<{ value: number; name?: string; dataKey?: string }>;
   label?: string;
   mode: "eph" | "montant";
 }) => {
   if (!active || !payload?.length) return null;
+  const ref = payload.find((p) => p.dataKey === "ref_eph");
   return (
     <div className="bg-slate-800 border border-slate-600 rounded-xl p-3 shadow-xl text-xs">
       <p className="font-bold text-white mb-1">{label}</p>
@@ -42,13 +47,19 @@ const CustomTooltip = ({
           {formatEuro(payload[0].value, mode === "montant")}
         </span>
       </p>
+      {ref && ref.value != null && (
+        <p className="text-slate-400">
+          {ref.name} : <span className="text-slate-200 font-semibold">{formatEuro(ref.value)}</span>
+        </p>
+      )}
     </div>
   );
 };
 
-export function AgregatsChart({ data, mode }: Props) {
+export function AgregatsChart({ data, mode, referenceLabel = "Référence" }: Props) {
+  const avecRef = mode === "eph" && data.some((d) => d.ref_eph != null);
   return (
-    <ResponsiveContainer width="100%" height={320}>
+    <ResponsiveContainer width="100%" height={avecRef ? 420 : 320}>
       <BarChart
         data={data}
         layout="vertical"
@@ -69,7 +80,10 @@ export function AgregatsChart({ data, mode }: Props) {
           width={200}
         />
         <Tooltip content={<CustomTooltip mode={mode} />} />
-        <Bar dataKey={mode} fill="#3b82f6" fillOpacity={0.8} radius={[0, 4, 4, 0]} />
+        <Bar dataKey={mode} name="Valeur" fill="#3b82f6" fillOpacity={0.8} radius={[0, 4, 4, 0]} />
+        {avecRef && (
+          <Bar dataKey="ref_eph" name={referenceLabel} fill="#94a3b8" fillOpacity={0.45} radius={[0, 4, 4, 0]} />
+        )}
       </BarChart>
     </ResponsiveContainer>
   );

@@ -1,8 +1,15 @@
-// Année sélectionnée au premier rendu d'une page commune.
-// Partagée entre le serveur (qui préchauffe le payload finances) et le client
-// (qui démarre son état dessus) : si les deux divergent, la clé de cache de
-// useApi ne correspond plus et le client refait l'appel au montage.
+// Année de secours quand l'API ne répond pas. L'année affichée d'abord est la
+// dernière année financière connue de l'API (voir app/commune/[slug]/page.tsx).
 export const INITIAL_YEAR = 2024;
+
+// Dernière année de chaque jeu, fournie par l'API : une nouvelle édition
+// collectée apparaît sur le site sans modifier le code.
+export interface AnneesDisponibles {
+  years: number[];
+  latest: number;
+  max?: Partial<Record<"comptable" | "fiscalite" | "fiscalite_pro" | "energie" | "immobilier" | "marches", number>>;
+}
+export const ANNEES_PAR_DEFAUT: AnneesDisponibles = { years: [], latest: INITIAL_YEAR };
 
 // URL publique du site, nécessaire pour les URL absolues : canonical,
 // OpenGraph, sitemap et robots.txt ne peuvent pas utiliser de chemin relatif.

@@ -8,6 +8,7 @@ import {
 import { useApi } from "../../hooks/useApi";
 import { api } from "../../api/client";
 import { formatEuro, formatNumber, trancheLabel } from "../../utils/format";
+import { communeHref } from "../../utils/slug";
 import { type FinancialNote, NOTE_META } from "../../utils/financialScore";
 import type { CommuneMapInfo } from "../Map/FranceMap";
 
@@ -294,7 +295,7 @@ export function CommunePanel({ codeInsee, initialInfo, onClose }: Props) {
         {/* Un vrai <a> et non un window.open : sans href, aucun crawler ne peut
             suivre le chemin vers les pages commune. */}
         <Link
-          href={`/commune/${codeInsee}`}
+          href={communeHref(codeInsee, nom !== codeInsee ? nom : undefined)}
           target="_blank"
           rel="noopener"
           className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm py-2.5 px-4 rounded-xl transition-colors"

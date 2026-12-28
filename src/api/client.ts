@@ -1,8 +1,9 @@
+import { ANNEES_PAR_DEFAUT, INITIAL_YEAR, type AnneesDisponibles } from "../constants";
 import type {
   CommuneFinances, CommuneComparison, ComptesData, FiscaliteData,
   MarchesData, EnergieData, TerritoireData, FiscaliteProData,
   ElusData, HistoriqueElections, ImmobilierData, DvfEvolutionData,
-  DvfTransactionsData, DvfMapData, EauData, EconomieData,
+  DvfTransactionsData, DvfMapData, EauData, EconomieData, CommuneSeo, ComparaisonDepartements, ReperesDepartement,
 } from "../types";
 
 // Tous les appels passent par les Route Handlers Next.js.
@@ -27,6 +28,13 @@ export interface SearchResult {
   codes_postaux?: string[];
 }
 
+export interface DepartementSearchResult {
+  code: string;
+  nom: string | null;
+  population: number | null;
+  nb_communes: number;
+}
+
 export interface CommuneGeoResult {
   code_insee: string;
   nom: string;
@@ -43,7 +51,7 @@ const communeData = (codeInsee: string, tab: string, year?: number, page?: numbe
 
 export const api = {
   searchCommunes: (q: string, limit = 10) =>
-    fetchJson<{ results: SearchResult[]; total: number }>(
+    fetchJson<{ results: SearchResult[]; total: number; departements?: DepartementSearchResult[] }>(
       `${BASE}/geo/search?q=${encodeURIComponent(q)}&limit=${limit}`
     ),
 
@@ -57,12 +65,23 @@ export const api = {
       `${BASE}/geo/commune/${codeInsee}?geometry=true`
     ),
 
-  getFinancesTab: (codeInsee: string, year = 2023) =>
+  getReperesDepartement: (code: string) =>
+    fetchJson<ReperesDepartement>(`${BASE}/departements/${encodeURIComponent(code)}/reperes`),
+
+  getDepartementsComparaison: () =>
+    fetchJson<ComparaisonDepartements>(`${BASE}/departements/comparaison`),
+
+  getGeneralTab: (codeInsee: string, year?: number) =>
+    fetchJson<CommuneSeo>(
+      `${BASE}/commune/${codeInsee}?tab=general${year ? `&year=${year}` : ""}`
+    ),
+
+  getFinancesTab: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "finances", year) as Promise<{
       finances: CommuneFinances;
       comparison: CommuneComparison;
       score: unknown;
-      years: { years: number[]; latest: number };
+      years: AnneesDisponibles;
       scoreHistorique?: {
         code_insee: string;
         historique: Array<{
@@ -73,40 +92,40 @@ export const api = {
       };
     }>,
 
-  getCommuneFinances: (codeInsee: string, year = 2023) =>
+  getCommuneFinances: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "finances", year).then(
       (d) => (d as { finances: CommuneFinances }).finances
     ),
 
-  getCommuneComparison: (codeInsee: string, year = 2023) =>
+  getCommuneComparison: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "finances", year).then(
       (d) => (d as { comparison: CommuneComparison }).comparison
     ),
 
-  getCommuneScore: (codeInsee: string, year = 2023) =>
+  getCommuneScore: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "finances", year).then(
       (d) => (d as { score: unknown }).score
     ),
 
-  getComptes: (codeInsee: string, year = 2023) =>
+  getComptes: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "comptes", year) as Promise<ComptesData>,
 
-  getFiscalite: (codeInsee: string, year = 2023) =>
+  getFiscalite: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "fiscalite", year).then(
       (d) => (d as { fiscalite: FiscaliteData }).fiscalite
     ),
 
-  getPanel: (codeInsee: string, year = 2023) =>
+  getPanel: (codeInsee: string, year = INITIAL_YEAR) =>
     fetchJson<{ finances: CommuneFinances; score: unknown; immobilier: ImmobilierData; maire: import("../types").Elu | null }>(
       `${BASE}/commune/${codeInsee}?tab=panel&year=${year}`
     ),
 
-  getEconomie: (codeInsee: string, yearMarches = 2023, yearFiscPro = 2022, marchesPage = 1, marchesLimit = 50) =>
+  getEconomie: (codeInsee: string, yearMarches = INITIAL_YEAR, yearFiscPro = INITIAL_YEAR, marchesPage = 1, marchesLimit = 50) =>
     fetchJson<EconomieData>(
       `${BASE}/commune/${codeInsee}?tab=economie&year=${yearMarches}&yearFiscPro=${yearFiscPro}&marchesPage=${marchesPage}&marchesLimit=${marchesLimit}`
     ),
 
-  getMarches: (codeInsee: string, year = 2023) =>
+  getMarches: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "marches", year) as Promise<MarchesData>,
 
   getEnergie: (codeInsee: string, _year?: number) =>
@@ -115,7 +134,7 @@ export const api = {
   getTerritoire: (codeInsee: string) =>
     communeData(codeInsee, "territoire") as Promise<TerritoireData>,
 
-  getFiscalitePro: (codeInsee: string, year = 2022) =>
+  getFiscalitePro: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "fiscalite", year).then(
       (d) => (d as { fiscalitePro: FiscaliteProData }).fiscalitePro
     ),
@@ -130,7 +149,7 @@ export const api = {
       (d) => (d as { historique: HistoriqueElections }).historique
     ),
 
-  getImmobilier: (codeInsee: string, year = 2024) =>
+  getImmobilier: (codeInsee: string, year = INITIAL_YEAR) =>
     communeData(codeInsee, "immobilier", year).then(
       (d) => (d as { immobilier: ImmobilierData }).immobilier
     ),
@@ -177,8 +196,8 @@ export const api = {
     communeData(codeInsee, "insee_economie", year) as Promise<{ etablissements: any; emploi: any }>,
 
   getAvailableYears: () =>
-    fetchJson<{ years: number[]; latest: number }>(`${BASE}/finances/available-years`)
-      .catch(() => ({ years: [2020, 2021, 2022, 2023], latest: 2023 })),
+    fetchJson<AnneesDisponibles>(`${BASE}/finances/available-years`)
+      .catch(() => (ANNEES_PAR_DEFAUT)),
 
   getNationalHub: () =>
     fetchJson<any>(`${BASE}/national/hub`),

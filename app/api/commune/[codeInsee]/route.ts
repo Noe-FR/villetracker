@@ -27,6 +27,10 @@ export async function GET(
   try {
     let data: unknown;
     switch (tab) {
+      case "general":
+        // Contenu de l'onglet « Général » pour l'année demandée (cartes, FAQ).
+        data = await serverApi.getCommuneSeo(codeInsee, year);
+        break;
       case "finances":
         // Même composition que le rendu serveur de la page commune.
         data = await buildFinancesTab(codeInsee, year);

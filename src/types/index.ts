@@ -394,3 +394,163 @@ export interface FiscaliteProData {
   taux?: Record<string, number>;
   erreur?: string;
 }
+
+// ── Fiche commune : onglet « Général » / SEO ─────────────────────────────────
+
+/** Identité d'une commune (endpoint /geo/commune/{code}). */
+export interface CommuneInfo {
+  code_insee: string;
+  nom: string;
+  population?: number | null;
+  departement_code?: string | null;
+  departement_nom?: string | null;
+  region_nom?: string | null;
+  codes_postaux?: string[] | null;
+}
+
+export interface CommuneLien {
+  code_insee: string;
+  nom: string;
+  population: number | null;
+}
+
+interface MontantEph {
+  montant: number | null;
+  euros_par_habitant: number | null;
+}
+
+/** Agrégats OFGL renvoyés par /geo/commune/{code}/seo (voir SEO_AGREGATS côté API). */
+export type AgregatSeo =
+  | "Recettes totales" | "Dépenses totales"
+  | "Recettes de fonctionnement" | "Dépenses de fonctionnement"
+  | "Frais de personnel" | "Dépenses d'équipement"
+  | "Epargne brute" | "Encours de dette" | "Impôts et taxes";
+
+/** Position vs communes de même tranche de population (France). Rang 1 = valeur la plus haute. */
+export interface ComparaisonTranche {
+  moyenne: number | null;
+  mediane: number | null;
+  p10: number | null;
+  p90: number | null;
+  nb_communes: number;
+  pct_vs_moyenne: number | null;
+  rang: number | null;
+}
+
+/** Position dans le département. Rang 1 = valeur par habitant la plus haute. */
+export interface ComparaisonDepartement {
+  rang: number;
+  nb_communes: number;
+  mediane: number | null;
+}
+
+export interface PointSerie {
+  annee: number;
+  valeur: number | null;
+}
+
+/** Résumé d'une commune — endpoint /geo/commune/{code}/seo. */
+export interface CommuneSeo extends CommuneInfo {
+  tranche_population: string | null;
+  rural: boolean | null;
+  montagne: boolean | null;
+  touristique: boolean | null;
+  lastmod: string | null;
+  rang_population_departement: number | null;
+  nb_communes_departement: number | null;
+  finances: {
+    annee: number | null;
+    agregats: Partial<Record<AgregatSeo, MontantEph>>;
+  };
+  fiscalite: {
+    annee: number;
+    taux_commune_tfb: number | null;
+    taux_global_tfb: number | null;
+    taux_commune_th: number | null;
+    taux_global_th: number | null;
+  } | null;
+  immobilier: { annee: number; prix_m2_moyen: number | null; nb_mutations: number | null } | null;
+  score: { annee: number; score: number | null; note: string | null } | null;
+  maire: { nom: string; prenom: string } | null;
+  comparaison_tranche: Partial<Record<AgregatSeo, ComparaisonTranche>>;
+  comparaison_departement: Partial<Record<AgregatSeo, ComparaisonDepartement>>;
+  historique: {
+    finances: Partial<Record<AgregatSeo, PointSerie[]>>;
+    taux_foncier: PointSerie[];
+    prix_m2: PointSerie[];
+    score: Array<{ annee: number; score: number; note: string }>;
+  };
+  comparables: CommuneLien[];
+  top_departement: CommuneLien[];
+  partage_code_postal: CommuneLien[];
+}
+
+// ── Page département ─────────────────────────────────────────────────────────
+
+export interface PointDept {
+  annee: number;
+  valeur: number;
+  nb?: number;
+}
+
+export interface CommuneClassee {
+  code_insee: string;
+  nom: string;
+  population: number | null;
+  valeur: number;
+}
+
+export interface LigneCommuneDept {
+  code_insee: string;
+  nom: string;
+  population: number | null;
+  dette_eph: number | null;
+  taxe_fonciere: number | null;
+  score: number | null;
+  note: string | null;
+  prix_m2: number | null;
+  evol_pop_10ans: number | null;
+}
+
+export interface ResultatCandidat {
+  candidat: string;
+  voix: number;
+  pct: number;
+}
+
+/** Endpoint /geo/departement/{code} */
+export interface DepartementData {
+  code: string;
+  nom: string | null;
+  region: string | null;
+  nb_communes: number;
+  population: number | null;
+  lastmod: string | null;
+  annees: Record<string, number | null>;
+  /** indicateur → séries annuelles du département et de la France */
+  stats: Record<string, { dept: PointDept[]; fr: PointDept[] }>;
+  /** indicateur → rang parmi les départements (1 = valeur la plus haute) */
+  rangs: Record<string, { annee: number; rang: number; nb: number }>;
+  /** Toutes les présidentielles disponibles, la plus récente en premier */
+  presidentielles: Array<{
+    annee: number;
+    tours: Record<string, { dept: ResultatCandidat[]; fr: ResultatCandidat[] }>;
+  }>;
+  classements: Record<string, { annee: number; nb: number; haut: CommuneClassee[]; bas: CommuneClassee[] }>;
+  communes: LigneCommuneDept[];
+  region_departements: Array<{ code: string; nom: string | null }>;
+}
+
+/** Endpoint /geo/departements/comparaison */
+export interface ComparaisonDepartements {
+  departements: Array<{ code: string; nom: string | null; region: string | null; population: number | null; nb_communes: number }>;
+  /** indicateur → année et valeur par code département ('FR' = France) */
+  indicateurs: Record<string, { annee: number; valeurs: Record<string, number> }>;
+}
+
+/** Endpoint /geo/departement/{code}/reperes : dernière valeur de chaque indicateur, département et France */
+export interface ReperesDepartement {
+  code: string;
+  nom: string | null;
+  indicateurs: Record<string, { annee: number; dept: number; fr: number | null }>;
+}

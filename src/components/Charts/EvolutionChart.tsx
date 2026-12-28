@@ -17,11 +17,15 @@ interface Series {
   label: string;
   color: string;
   data: DataPoint[];
+  /** Série de comparaison facultative (ex. France), tracée en pointillés en €/hab */
+  reference?: DataPoint[];
 }
 
 interface Props {
   series: Series[];
   mode: "montant" | "eph";
+  /** Nom de la série de comparaison, affiché dans l'infobulle et la légende */
+  referenceLabel?: string;
 }
 
 // Séries affichées par défaut — les plus lisibles et significatives
@@ -58,7 +62,7 @@ const CustomTooltip = ({
   );
 };
 
-export function EvolutionChart({ series, mode }: Props) {
+export function EvolutionChart({ series, mode, referenceLabel = "Référence" }: Props) {
   const [visible, setVisible] = useState<Set<string>>(
     () => new Set(series.filter(s => DEFAULT_VISIBLE.has(s.label)).map(s => s.key))
   );
@@ -81,6 +85,9 @@ export function EvolutionChart({ series, mode }: Props) {
       visibleSeries.forEach(s => {
         const d = s.data.find(x => x.annee === year);
         if (d) point[s.key] = (mode === "eph" ? d.euros_par_habitant : d.montant) ?? 0;
+        // Référence comparable seulement par habitant (un total national n'a pas la même échelle)
+        const r = mode === "eph" ? s.reference?.find(x => x.annee === year) : undefined;
+        if (r?.euros_par_habitant != null) point[`${s.key}__ref`] = r.euros_par_habitant;
       });
       return point;
     });
@@ -117,11 +124,32 @@ export function EvolutionChart({ series, mode }: Props) {
               connectNulls
             />
           ))}
+          {mode === "eph" && visibleSeries.filter(s => s.reference?.length).map(s => (
+            <Line
+              key={`${s.key}__ref`}
+              type="monotone"
+              dataKey={`${s.key}__ref`}
+              name={`${s.label} — ${referenceLabel}`}
+              stroke={s.color}
+              strokeOpacity={0.55}
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              dot={false}
+              activeDot={false}
+              connectNulls
+            />
+          ))}
         </LineChart>
       </ResponsiveContainer>
 
       {/* Légende interactive */}
       <div className="mt-4 space-y-2">
+        {mode === "eph" && series.some(s => s.reference?.length) && (
+          <p className="text-[11px] text-slate-500 flex items-center gap-2">
+            <span className="inline-block w-6 border-t-2 border-dashed border-slate-400" />
+            Pointillés : {referenceLabel}, même indicateur
+          </p>
+        )}
         {/* Séries principales */}
         <div className="flex flex-wrap gap-2">
           {main.map(s => (

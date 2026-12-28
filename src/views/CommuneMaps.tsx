@@ -80,6 +80,103 @@ export function CommuneMiniMap({ codeInsee }: { codeInsee: string }) {
   );
 }
 
+// ── Mini-carte d'un département : contours de toutes ses communes ───────────
+
+export function DepartementMiniMap({ code }: { code: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+
+  const { data: geo } = useApi(() => api.getCommunesByDept(code), [code]);
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const map = L.map(containerRef.current, {
+      zoomControl: false, dragging: false, scrollWheelZoom: false,
+      doubleClickZoom: false, attributionControl: false, keyboard: false,
+    });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+    map.setView([46.5, 2.3], 5);
+    mapRef.current = map;
+    return () => { map.remove(); mapRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    if (!mapRef.current || !geo) return;
+    try {
+      const layer = L.geoJSON(geo as GeoJSON.FeatureCollection, {
+        style: { fillColor: "#3b82f6", fillOpacity: 0.35, color: "#93c5fd", weight: 0.6 },
+      }).addTo(mapRef.current);
+      const bounds = layer.getBounds();
+      if (bounds.isValid()) mapRef.current.fitBounds(bounds, { padding: [10, 10] });
+      return () => { layer.remove(); };
+    } catch {
+      // géométries invalides : la carte reste sur la France
+    }
+  }, [geo]);
+
+  return <div ref={containerRef} className="w-full h-full min-h-[192px]" />;
+}
+
+// ── Carte des communes d'un département colorée par indicateur ──────────────
+
+export function DepartementCarteCommunes({
+  code, couleur, libelle, onClick,
+}: {
+  code: string;
+  /** Couleur de remplissage d'une commune (code INSEE) */
+  couleur: (codeInsee: string) => string;
+  /** Texte de l'infobulle */
+  libelle: (codeInsee: string, nom: string) => string;
+  onClick?: (codeInsee: string, nom: string) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.GeoJSON | null>(null);
+  const { data: geo } = useApi(() => api.getCommunesByDept(code), [code]);
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+    const map = L.map(containerRef.current, { zoomControl: true, scrollWheelZoom: false, attributionControl: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+    map.setView([46.5, 2.3], 5);
+    mapRef.current = map;
+    return () => { map.remove(); mapRef.current = null; };
+  }, []);
+
+  // Couche créée une fois par jeu de géométries ; les couleurs sont mises à jour à part
+  useEffect(() => {
+    if (!mapRef.current || !geo) return;
+    try {
+      const layer = L.geoJSON(geo as GeoJSON.FeatureCollection, {
+        style: { color: "#0f172a", weight: 0.6, fillOpacity: 0.85 },
+      }).addTo(mapRef.current);
+      layerRef.current = layer;
+      const bounds = layer.getBounds();
+      if (bounds.isValid()) mapRef.current.fitBounds(bounds, { padding: [10, 10] });
+      return () => { layer.remove(); layerRef.current = null; };
+    } catch {
+      // géométries invalides
+    }
+  }, [geo]);
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    layer.eachLayer((l) => {
+      const f = (l as L.Path & { feature?: GeoJSON.Feature }).feature;
+      const props = (f?.properties ?? {}) as { code_insee?: string; nom?: string };
+      if (!props.code_insee) return;
+      (l as L.Path).setStyle({ fillColor: couleur(props.code_insee) });
+      l.unbindTooltip();
+      l.bindTooltip(libelle(props.code_insee, props.nom ?? props.code_insee), { sticky: true });
+      l.off("click");
+      if (onClick) l.on("click", () => onClick(props.code_insee!, props.nom ?? ""));
+    });
+  }, [geo, couleur, libelle, onClick]);
+
+  return <div ref={containerRef} className="w-full h-[460px] rounded-xl overflow-hidden" />;
+}
+
 // ── Carte des ventes DVF — points individuels ────────────────────────────────
 
 function pointColor(prix_m2: number | null): { fill: string; border: string } {

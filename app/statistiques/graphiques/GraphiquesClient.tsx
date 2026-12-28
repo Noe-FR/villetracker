@@ -497,11 +497,11 @@ function MobiliteBloc({ data }: { data: any }) {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <BlocInfo
-          title="Mobilité domicile-travail — Recensement INSEE 2019"
-          description="Mode de transport principal utilisé pour les trajets domicile-travail, issu du Recensement de la Population 2019 (INSEE). Les pourcentages représentent la part de chaque mode parmi les actifs occupés se déplaçant pour travailler. La dépendance à la voiture est particulièrement élevée dans les zones rurales et périurbaines."
-          pills={["Source : RP2019 INSEE", "Actifs occupés hors télétravail", "% = part du mode parmi les déplacements domicile-travail"]}
+          title={`Mobilité domicile-travail — Recensement INSEE ${data.annee ?? ""}`}
+          description="Mode de transport principal utilisé pour les trajets domicile-travail, issu du Recensement de la Population (INSEE). Les pourcentages représentent la part de chaque mode parmi les actifs occupés se déplaçant pour travailler. La dépendance à la voiture est particulièrement élevée dans les zones rurales et périurbaines."
+          pills={["Source : recensement INSEE", "Actifs occupés hors télétravail", "% = part du mode parmi les déplacements domicile-travail"]}
         />
-        <SourceBadge label="INSEE (RP2019)" annee={data.annee} />
+        <SourceBadge label="INSEE (recensement)" annee={data.annee} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
