@@ -3105,11 +3105,10 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                             { label: "Taux commune", value: fiscalite.tfb.taux_commune, sub: "voté par le conseil municipal" },
                             { label: "Taux global", value: fiscalite.tfb.taux_global, sub: "commune + interco" },
                             { label: "Taux interco", value: fiscalite.tfb.taux_intercommunal, sub: "part intercommunale" },
-                            { label: "Base d'imposition", value: null, custom: fiscalite.tfb.base > 0 ? (fiscalite.tfb.base >= 1e6 ? `${(fiscalite.tfb.base / 1e6).toFixed(1)} M€` : `${(fiscalite.tfb.base / 1e3).toFixed(0)} k€`) : "—", sub: "valeur locative cadastrale" },
-                          ].map(({ label, value, sub, custom }) => (
+                          ].map(({ label, value, sub }) => (
                             <div key={label} className="bg-slate-800 border border-slate-700 rounded-xl p-3">
                               <p className="text-xs text-slate-400 uppercase tracking-wide mb-1">{label}</p>
-                              <p className="text-xl font-bold text-white">{custom ?? (value != null ? `${value.toFixed(2)}%` : "—")}</p>
+                              <p className="text-xl font-bold text-white">{value != null ? `${value.toFixed(2)}%` : "—"}</p>
                               <p className="text-xs text-slate-500 mt-0.5">{sub}</p>
                             </div>
                           ))}
@@ -3154,24 +3153,6 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                           ))}
                         </div>
                       </div>
-
-                      {/* Base d'imposition TH */}
-                      {fiscalite.th.base > 0 && (
-                        <div className="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800">
-                          <div className="bg-slate-800/50 rounded-xl p-3">
-                            <p className="text-xs text-slate-400 uppercase tracking-wide mb-1">Base TH</p>
-                            <p className="text-xl font-bold text-white">{fiscalite.th.base >= 1e6 ? `${(fiscalite.th.base / 1e6).toFixed(1)} M€` : `${(fiscalite.th.base / 1e3).toFixed(0)} k€`}</p>
-                            <p className="text-xs text-slate-500 mt-0.5">valeur locative habitations</p>
-                          </div>
-                          {fiscalite.tfb.base > 0 && (
-                            <div className="bg-slate-800/50 rounded-xl p-3">
-                              <p className="text-xs text-slate-400 uppercase tracking-wide mb-1">Base TFB</p>
-                              <p className="text-xl font-bold text-white">{fiscalite.tfb.base >= 1e6 ? `${(fiscalite.tfb.base / 1e6).toFixed(1)} M€` : `${(fiscalite.tfb.base / 1e3).toFixed(0)} k€`}</p>
-                              <p className="text-xs text-slate-500 mt-0.5">valeur locative bâtiments</p>
-                            </div>
-                          )}
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}
@@ -3327,8 +3308,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                             <StatCard label="Revenu médian" value={formatEuro(rev.revenu_median)} unit="/UC/an" size="sm" subValue={texteRepere(reperes, repere(reperes, "revenu_median"), fmt.eur)} />
                             {rev.taux_pauvrete != null && <StatCard label="Taux de pauvreté" value={fmt.ratio(rev.taux_pauvrete)} unit="%" size="sm" subValue={texteRepere(reperes, repere(reperes, "taux_pauvrete"), fmt.pct1)} />}
                             {rev.gini != null && <StatCard label="Indice de Gini" value={rev.gini.toFixed(3)} unit="" size="sm" />}
-                            {rev.revenu_q1 != null && <StatCard label="1er quartile (Q1)" value={formatEuro(rev.revenu_q1)} unit="/UC/an" size="sm" />}
-                            {rev.revenu_q3 != null && <StatCard label="3e quartile (Q3)" value={formatEuro(rev.revenu_q3)} unit="/UC/an" size="sm" />}
+                            {rev.revenu_q1 != null && <StatCard label="10 % les plus modestes : moins de" value={formatEuro(rev.revenu_q1)} unit="/UC/an" size="sm" />}
+                            {rev.revenu_q3 != null && <StatCard label="10 % les plus aisés : plus de" value={formatEuro(rev.revenu_q3)} unit="/UC/an" size="sm" />}
                             {rev.nb_menages != null && <StatCard label="Ménages fiscaux" value={formatNumber(rev.nb_menages)} unit="" size="sm" />}
                           </div>
                           {rev.gini != null && (
