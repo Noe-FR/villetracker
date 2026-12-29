@@ -6,9 +6,6 @@ export function Footer({ dark = false }: FooterProps) {
   const wrap  = dark
     ? "shrink-0 border-t border-slate-800 bg-slate-900/60 text-xs text-slate-500"
     : "shrink-0 z-[1001] border-t border-slate-200 bg-white text-xs text-slate-500";
-  const badge = dark
-    ? "inline-flex items-center gap-1 bg-amber-900/30 border border-amber-700/50 text-amber-400 rounded px-2 py-0.5 font-medium"
-    : "inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 rounded px-2 py-0.5 font-medium";
   const hoverLi = dark ? "hover:text-blue-400" : "hover:text-blue-600";
   const hoverGh = dark ? "hover:text-white"    : "hover:text-slate-800";
   const hoverMl = dark ? "hover:text-slate-300" : "hover:text-slate-700";
@@ -17,9 +14,6 @@ export function Footer({ dark = false }: FooterProps) {
     <footer className={wrap}>
       <div className="max-w-7xl mx-auto px-5 py-2 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className={badge}>
-            <span>⚠</span> Pré-version — des bugs peuvent survenir
-          </span>
           {dark && (
             <span className="text-slate-600">
               Sources : OFGL · DGFiP · Agence ORE · Ecolab · geo.api.gouv.fr · data.gouv.fr · Licence Etalab 2.0
