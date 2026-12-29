@@ -1238,6 +1238,8 @@ interface CommuneDetailClientProps {
 
 export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = INITIAL_YEAR, initialInfo, initialSeo }: CommuneDetailClientProps) {
   const [year, setYear] = useState(initialYear);
+  // Année choisie dans le sélecteur : ne plus jamais la remplacer par la dernière disponible.
+  const anneeChoisie = useRef(false);
 
   // Années effectives par dataset — clamp sur le max disponible de chaque source
   const [finLatest, setFinLatest] = useState(initialYear);
@@ -1371,7 +1373,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFinLatest(finTab.years.latest);
       if (finTab.years.max) setMaxParJeu(finTab.years.max);
-      setYear(finTab.years.latest);
+      if (!anneeChoisie.current) setYear(finTab.years.latest);
     }
   }, [finTab?.years?.latest, finTab?.years?.max]);
 
@@ -1631,7 +1633,10 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
               )}
               <select
                 value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
+                onChange={(e) => {
+                  anneeChoisie.current = true;
+                  setYear(Number(e.target.value));
+                }}
                 className="bg-slate-800 border border-slate-600 text-white text-sm rounded-lg px-3 py-1.5 outline-hidden cursor-pointer"
               >
                 {ALL_YEARS.map((y) => (
