@@ -133,12 +133,15 @@ export async function GET(
         break;
       }
       case "demographie": {
-        const [pop, demo, rev, emp, log] = await Promise.allSettled([
+        const [pop, demo, rev, emp, log, men, logd, dem] = await Promise.allSettled([
           serverApi.getPopulation(codeInsee),
           serverApi.getDemographie(codeInsee, year),
           serverApi.getRevenus(codeInsee),
           serverApi.getEmploiSocial(codeInsee, year),
           serverApi.getLogement(codeInsee, year),
+          serverApi.getCadreDeVie(codeInsee, "menages"),
+          serverApi.getCadreDeVie(codeInsee, "logement-detail"),
+          serverApi.getCadreDeVie(codeInsee, "demenagements"),
         ]);
         data = {
           population:  pop.status  === "fulfilled" ? pop.value  : null,
@@ -146,17 +149,33 @@ export async function GET(
           revenus:     rev.status  === "fulfilled" ? rev.value  : null,
           emploi:      emp.status  === "fulfilled" ? emp.value  : null,
           logement:    log.status  === "fulfilled" ? log.value  : null,
+          menages:        men.status  === "fulfilled" ? men.value  : null,
+          logementDetail: logd.status === "fulfilled" ? logd.value : null,
+          demenagements:  dem.status  === "fulfilled" ? dem.value  : null,
         };
         break;
       }
       case "services": {
-        const [equip, tourisme] = await Promise.allSettled([
+        const [equip, tourisme, soins] = await Promise.allSettled([
           serverApi.getEquipements(codeInsee, year),
           serverApi.getTourisme(codeInsee),
+          serverApi.getCadreDeVie(codeInsee, "acces-soins"),
         ]);
         data = {
           equip:    equip.status   === "fulfilled" ? equip.value   : null,
           tourisme: tourisme.status === "fulfilled" ? tourisme.value : null,
+          soins:    soins.status    === "fulfilled" ? soins.value    : null,
+        };
+        break;
+      }
+      case "securite": {
+        const [del, ris] = await Promise.allSettled([
+          serverApi.getCadreDeVie(codeInsee, "delinquance"),
+          serverApi.getCadreDeVie(codeInsee, "risques"),
+        ]);
+        data = {
+          delinquance: del.status === "fulfilled" ? del.value : null,
+          risques:     ris.status === "fulfilled" ? ris.value : null,
         };
         break;
       }

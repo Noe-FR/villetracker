@@ -24,6 +24,7 @@ import {
   Users2,
   Building2,
   ShieldCheck,
+  ShieldAlert,
   Info,
   X as XIcon,
 } from "lucide-react";
@@ -47,6 +48,7 @@ import { BarresVsFrance, EcartChip, Panel } from "../components/ui/kit";
 import { fmt } from "../utils/texte";
 import type { ReperesDepartement } from "../types";
 import { parHabitant, ratio, repere, texteRepere } from "../components/commune/reperes";
+import { AccesSoins, Delinquance, Demenagements, FamillesMenages, LogementDetail, Risques } from "../components/commune/CadreDeVie";
 import { ComparaisonStrate } from "../components/commune/ComparaisonStrate";
 
 // Les cartes touchent `window` au chargement du module (Leaflet) : chargées en
@@ -77,7 +79,7 @@ import {
   DIM_ACCENT,
 } from "../utils/financialScore";
 
-type Tab = "general" | "finances" | "comparaison" | "energie" | "economie" | "comptable" | "conseil" | "immobilier" | "demographie" | "services" | "insee_economie";
+type Tab = "general" | "finances" | "comparaison" | "energie" | "economie" | "comptable" | "conseil" | "immobilier" | "demographie" | "services" | "insee_economie" | "securite";
 
 // ── YoY helpers ───────────────────────────────────────────────────────────────
 
@@ -1152,6 +1154,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType; metroOnly?: boole
   { id: "comparaison",    label: "Comparaison",         icon: GitCompare,   metroOnly: true },
   { id: "demographie",    label: "Démographie & Social", icon: Users,       metroOnly: true },
   { id: "services",       label: "Services",            icon: ShieldCheck,  metroOnly: true },
+  { id: "securite",       label: "Sécurité & Risques",  icon: ShieldAlert,  metroOnly: true },
   { id: "insee_economie", label: "Économie locale",     icon: Building2,    metroOnly: true },
   { id: "energie",        label: "Énergie & Territoire", icon: Zap,         metroOnly: true },
   { id: "economie",       label: "Marchés publics",     icon: ShoppingCart, metroOnly: true },
@@ -1529,6 +1532,11 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
     () => tab === "services" ? api.getInseeServices(codeInsee!, year) : Promise.resolve(null as any),
     [codeInsee, tab, year],
     `insee_services:${codeInsee}:${year}`
+  );
+  const { data: securite, loading: loadingSecurite } = useApi(
+    () => tab === "securite" ? api.getSecurite(codeInsee!) : Promise.resolve(null as any),
+    [codeInsee, tab],
+    `securite:${codeInsee}`
   );
   const { data: inseeEconData, loading: loadingInseeEcon } = useApi(
     () => tab === "insee_economie" ? api.getInseeEconomie(codeInsee!, year) : Promise.resolve(null as any),
@@ -3194,16 +3202,14 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                 {loadingInseeDemo && <LoadingBlock label="Chargement données démographiques…" />}
 
                 {/* Section Population */}
-                {!loadingInseeDemo && (inseeDemoData?.population?.historique?.length ?? 0) === 0 && (
-                  <EmptyBlock label="Données historiques non disponibles — lancez la collecte population_historique depuis l'admin." />
-                )}
-
-                {(inseeDemoData?.population?.historique?.length ?? 0) > 0 && (() => {
+                {inseeDemoData?.population && (() => {
                   const pop   = inseeDemoData!.population;
                   const demo  = inseeDemoData?.demographie;
                   const rev   = inseeDemoData?.revenus;
-                  const emp   = inseeDemoData?.emploi;
-                  const log   = inseeDemoData?.logement;
+                  // Sans millésime, la réponse existe mais vide (Mayotte et collectivités d'outre-mer)
+                  const emp   = inseeDemoData?.emploi?.annee != null ? inseeDemoData.emploi : null;
+                  const log   = inseeDemoData?.logement?.annee != null ? inseeDemoData.logement : null;
+                  const sansRecensement = !emp && !log && !inseeDemoData?.menages?.annees?.length;
 
                   // Millésime RP affiché (le plus proche de l'année sélectionnée)
                   const rpAnnee = emp?.annee ?? demo?.annee ?? log?.annee ?? null;
@@ -3259,6 +3265,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                       )}
 
                       {/* Courbe historique */}
+                      {pop.historique?.length > 0 && (
                       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
                         <h2 className="text-sm font-bold text-white mb-1">Évolution de la population</h2>
                         <p className="text-xs text-slate-500 mb-4">Source : INSEE — séries historiques depuis 1876</p>
@@ -3277,6 +3284,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                           </LineChart>
                         </ResponsiveContainer>
                       </div>
+                      )}
 
                       {/* Pyramide des âges */}
                       {demo?.tranches_age && Object.values(demo.tranches_age).some((v: any) => v != null) && (
@@ -3341,7 +3349,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                         </div>
                       )}
                       {!rev && !loadingInseeDemo && (
-                        <EmptyBlock label="Revenus non disponibles — lancez la collecte revenus_filosofi." />
+                        <EmptyBlock label="Revenus non disponibles." />
                       )}
 
                       {/* Emploi / CSP */}
@@ -3433,7 +3441,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                         </div>
                       )}
                       {!emp && !loadingInseeDemo && (
-                        <EmptyBlock label="Données emploi non disponibles — lancez la collecte rp_emploi_actif." />
+                        <EmptyBlock label="Données emploi non disponibles." />
                       )}
 
                       {/* Navettes domicile-travail */}
@@ -3546,9 +3554,13 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                           )}
                         </div>
                       )}
-                      {!log && !loadingInseeDemo && (
-                        <EmptyBlock label="Données logement non disponibles — lancez la collecte logement_rp." />
+                      {sansRecensement && <EmptyBlock label="Détail du recensement non disponible pour ce territoire." />}
+                      {!log && !sansRecensement && !loadingInseeDemo && (
+                        <EmptyBlock label="Données logement non disponibles." />
                       )}
+                      <LogementDetail data={inseeDemoData?.logementDetail} reperes={reperes} year={year} />
+                      <FamillesMenages data={inseeDemoData?.menages} reperes={reperes} year={year} />
+                      <Demenagements data={inseeDemoData?.demenagements} nom={meta?.nom ?? initialInfo?.nom ?? "la commune"} year={year} />
                     </>
                   );
                 })()}
@@ -3560,7 +3572,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
               <div className="space-y-5">
                 {loadingInseeServices && <LoadingBlock label="Chargement données services…" />}
                 {!loadingInseeServices && !inseeServicesData?.equip?.nb_types && (
-                  <EmptyBlock label="Données équipements non disponibles — lancez la collecte bpe_equipements depuis l'admin." />
+                  <EmptyBlock label="Données équipements non disponibles." />
                 )}
 
                 {inseeServicesData?.equip?.annee != null && (
@@ -3686,6 +3698,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                   );
                 })()}
 
+                <AccesSoins data={inseeServicesData?.soins} reperes={reperes} year={year} />
+
                 {inseeServicesData?.tourisme?.cap_totale_lits != null && (
                   <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
                     <h3 className="text-sm font-semibold text-white mb-4">🏖️ Capacité d&apos;hébergement touristique</h3>
@@ -3696,6 +3710,18 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                     </div>
                     <p className="text-xs text-slate-500 mt-3">Source : INSEE · millésime {inseeServicesData.tourisme.annee}</p>
                   </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Tab: Sécurité & Risques ───────────────────────────────────── */}
+            {tab === "securite" && (
+              <div className="space-y-8">
+                {loadingSecurite ? <LoadingBlock label="Chargement sécurité et risques…" /> : (
+                  <>
+                    <Delinquance data={securite?.delinquance} year={year} />
+                    <Risques data={securite?.risques} reperes={reperes} />
+                  </>
                 )}
               </div>
             )}
@@ -4089,7 +4115,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                 })()}
 
                 {!loadingInseeEcon && !inseeEconData?.etablissements && !inseeEconData?.emploi && (
-                  <EmptyBlock label="Données économiques non disponibles — lancez la collecte sirene_etablissements et rp_emploi_actif." />
+                  <EmptyBlock label="Données économiques non disponibles." />
                 )}
               </div>
             )}
