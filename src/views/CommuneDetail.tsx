@@ -1703,7 +1703,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                     {formatNumber(meta.population)}
                   </p>
                   <p className="text-xs text-slate-400 mt-1">
-                    {trancheLabel(meta.tranche_population)}
+                    {trancheLabel(meta.tranche_population, meta.population)}
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     INSEE {meta.code_insee}
@@ -3397,32 +3397,43 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                             );
                           })()}
                           {emp.diplomes && (
-                            <div className="mt-5">
-                              <h3 className="text-xs font-semibold text-slate-400 mb-3">Niveau de diplôme (pop. 15 ans + non scolarisée)</h3>
-                              <div className="space-y-2">
-                                {(Object.entries({
-                                  "Sans diplôme":  emp.diplomes.sans_diplome,
-                                  "BEPC / Brevet": emp.diplomes.bepc_brevet,
-                                  "CAP / BEP":     emp.diplomes.cap_bep,
-                                  "Bac":           emp.diplomes.bac,
-                                  "Bac +2":        emp.diplomes.bac2,
-                                  "Bac +3 ou +":   emp.diplomes.bac3_plus,
-                                }) as [string, number | null][]).map(([label, pct]) => pct != null && (
-                                  <div key={label} className="flex items-center gap-3">
-                                    <span className="text-xs text-slate-400 w-24 shrink-0">{label}</span>
-                                    <div className="flex-1 bg-slate-800 rounded-full h-2">
-                                      <div className="bg-emerald-500 h-2 rounded-full" style={{ width: `${Math.min(pct, 100)}%` }} />
-                                    </div>
-                                    <span className="text-xs font-mono text-slate-300 w-12 text-right">{pct?.toFixed(1)}%</span>
-                                  </div>
-                                ))}
-                              </div>
+                            <div className="mt-6">
+                              <h3 className="text-xs font-semibold text-slate-400">Niveau de diplôme</h3>
+                              <p className="text-[11px] text-slate-500 mb-3">Habitants de 15 ans ou plus ayant terminé leurs études, recensement {emp.diplomes.annee}</p>
+                              <BarresVsFrance
+                                format={fmt.pct1}
+                                max={50}
+                                refLabel={nomDept}
+                                items={([
+                                  // 2016 ne sépare ni le brevet, ni les niveaux du supérieur
+                                  ...(emp.diplomes.sans_diplome != null
+                                    ? [["Sans diplôme", "sans_diplome", "sans_diplome"], ["Brevet", "bepc_brevet", "brevet"]]
+                                    : [["Brevet ou moins", "brevet_ou_moins", "brevet_ou_moins"]]),
+                                  ["CAP / BEP", "cap_bep", "cap_bep"],
+                                  ["Bac", "bac", "bac"],
+                                  ...(emp.diplomes.bac2 != null
+                                    ? [["Bac +2", "bac2", "bac2"],
+                                       ...(emp.diplomes.bac5_plus != null
+                                         ? [["Bac +3 ou +4", "bac3_4", "bac3_4"], ["Bac +5 ou plus", "bac5_plus", "bac5_plus"]]
+                                         : [["Bac +3 ou plus", "bac3_plus", "bac3_plus"]])]
+                                    : [["Diplôme du supérieur", "superieur", "superieur"]]),
+                                ] as Array<[string, string, string]>).flatMap(([label, cle, ind]) => {
+                                  const v = emp.diplomes[cle];
+                                  return v != null ? [{ label, valeur: v, fr: repere(reperes, `diplome:${ind}`)?.dept ?? null, couleur: "#10b981" }] : [];
+                                })}
+                              />
+                              {emp.diplomes.historique?.length >= 2 && (
+                                <p className="mt-3 text-xs text-slate-400">
+                                  Diplômés du supérieur :{" "}
+                                  {emp.diplomes.historique.map((h: any) => `${fmt.pct1(h.superieur)} en ${h.annee}`).join(", ")}.
+                                </p>
+                              )}
                             </div>
                           )}
                         </div>
                       )}
                       {!emp && !loadingInseeDemo && (
-                        <EmptyBlock label="Données emploi non disponibles — lancez la collecte emploi_social_rp." />
+                        <EmptyBlock label="Données emploi non disponibles — lancez la collecte rp_emploi_actif." />
                       )}
 
                       {/* Navettes domicile-travail */}
@@ -3528,8 +3539,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 {log.nb_logements?.logements_vacants != null && <StatCard label="Logements vacants" value={formatNumber(log.nb_logements.logements_vacants)} unit="" size="sm" />}
                                 {log.nb_logements?.residences_secondaires != null && <StatCard label="Rés. secondaires" value={formatNumber(log.nb_logements.residences_secondaires)} unit="" size="sm" />}
-                                {log.mobilite?.emmenagement_moins_2ans != null && <StatCard label="< 2 ans dans logement" value={log.mobilite.emmenagement_moins_2ans.toFixed(1)} unit="%" size="sm" />}
-                                {log.mobilite?.emmenagement_plus_10ans != null && <StatCard label="> 10 ans dans logement" value={log.mobilite.emmenagement_plus_10ans.toFixed(1)} unit="%" size="sm" />}
+                                {log.mobilite?.emmenagement_moins_2ans != null && <StatCard label="Emménagés depuis moins de 2 ans" value={log.mobilite.emmenagement_moins_2ans.toFixed(1)} unit="%" size="sm" />}
+                                {log.mobilite?.emmenagement_plus_10ans != null && <StatCard label="Installés depuis 10 ans ou plus" value={log.mobilite.emmenagement_plus_10ans.toFixed(1)} unit="%" size="sm" />}
                               </div>
                             </div>
                           )}
