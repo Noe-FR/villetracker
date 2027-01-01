@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   let seo = null;
   try { seo = await serverApi.getCommuneSeo(resolved); } catch { /* description sans chiffres */ }
 
-  const href = communeHref(resolved, info.nom);
+  const href = communeHref(info.code_insee, info.nom);
   const dept = info.departement_code ?? "";
   // Title absolu (sans le template du layout) : c'est la requête principale
   // visée — « nom de la commune » — suivie des mots-clés secondaires.
@@ -83,6 +83,11 @@ export default async function Page({ params }: Props) {
   }
 
   const info = await getInfo(code);
+
+  // Commune disparue par fusion : l'API répond avec celle qui la remplace
+  if (info && info.code_insee !== code) {
+    permanentRedirect(communeHref(info.code_insee, info.nom));
+  }
 
   // Redirection permanente (308) vers l'URL canonique : /commune/75056 et
   // /commune/75056-pari redirigent vers /commune/75056-paris.

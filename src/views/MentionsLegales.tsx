@@ -24,8 +24,12 @@ const SECTIONS = [
 const SOURCES: Array<{ producteur: string; donnees: string; url: string }> = [
   { producteur: "OFGL / DGCL", donnees: "Comptes et budgets des communes", url: "https://data.ofgl.fr" },
   { producteur: "DGFiP", donnees: "Fiscalité locale, ventes immobilières (DVF)", url: "https://www.data.gouv.fr/fr/organizations/direction-generale-des-finances-publiques/" },
-  { producteur: "INSEE", donnees: "Recensement, revenus (Filosofi), entreprises (SIRENE), équipements (BPE)", url: "https://www.insee.fr" },
+  { producteur: "INSEE", donnees: "Recensement (familles, logements, diplômes, déménagements), revenus (Filosofi), entreprises (SIRENE), équipements (BPE)", url: "https://www.insee.fr" },
   { producteur: "Ministère de l'Intérieur", donnees: "Résultats électoraux, répertoire national des élus", url: "https://www.data.gouv.fr/fr/organizations/ministere-de-l-interieur-et-des-outre-mer/" },
+  { producteur: "Ministère de l'Intérieur (SSMSI)", donnees: "Délinquance enregistrée par la police et la gendarmerie", url: "https://www.interieur.gouv.fr/Interstats" },
+  { producteur: "DREES", donnees: "Accès aux soins (accessibilité potentielle localisée)", url: "https://drees.solidarites-sante.gouv.fr" },
+  { producteur: "Géorisques (BRGM, ministère de la Transition écologique)", donnees: "Risques naturels et technologiques, catastrophes naturelles", url: "https://www.georisques.gouv.fr" },
+  { producteur: "Ecolab / ClimaScore", donnees: "Potentiel radon, exposition des bâtiments aux sols argileux", url: "https://www.data.gouv.fr" },
   { producteur: "Ministère de la Santé (ARS)", donnees: "Contrôle sanitaire de l'eau potable (Hub'Eau)", url: "https://hubeau.eaufrance.fr" },
   { producteur: "ADEME / Ecolab", donnees: "Émissions de gaz à effet de serre", url: "https://www.ademe.fr" },
   { producteur: "Agence ORE (Enedis, GRDF)", donnees: "Consommation d'énergie", url: "https://www.agenceore.fr" },

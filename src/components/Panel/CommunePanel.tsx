@@ -173,7 +173,7 @@ export function CommunePanel({ codeInsee, initialInfo, onClose }: Props) {
             {population != null ? (
               <>
                 <span className="text-xl font-bold text-white">{formatNumber(population)}</span>
-                <span className="text-[11px] text-slate-500">{trancheLabel(finances?.meta?.tranche_population ?? 0)}</span>
+                <span className="text-[11px] text-slate-500">{trancheLabel(finances?.meta?.tranche_population, finances?.meta?.population)}</span>
               </>
             ) : (
               <div className="h-7 w-20 bg-slate-700 rounded animate-pulse" />

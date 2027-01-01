@@ -187,10 +187,14 @@ export const api = {
     communeData(codeInsee, "demographie", year) as Promise<{
       population: any; demographie: any;
       revenus: any; emploi: any; logement: any;
+      menages: any; logementDetail: any; demenagements: any;
     }>,
 
   getInseeServices: (codeInsee: string, year?: number) =>
-    communeData(codeInsee, "services", year) as Promise<{ equip: any; tourisme: any }>,
+    communeData(codeInsee, "services", year) as Promise<{ equip: any; tourisme: any; soins: any }>,
+
+  getSecurite: (codeInsee: string) =>
+    communeData(codeInsee, "securite") as Promise<{ delinquance: any; risques: any }>,
 
   getInseeEconomie: (codeInsee: string, year?: number) =>
     communeData(codeInsee, "insee_economie", year) as Promise<{ etablissements: any; emploi: any }>,

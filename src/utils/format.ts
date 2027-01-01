@@ -20,7 +20,10 @@ export function formatNumber(value: number | null | undefined): string {
   return new Intl.NumberFormat("fr-FR").format(value);
 }
 
-export function trancheLabel(tranche: number | null | undefined): string {
+const SEUILS_TRANCHES = [100, 500, 1000, 2000, 3500, 5000, 10000, 20000, 50000, 100000];
+
+/** La population affichée décide ; le numéro de tranche ne sert que si elle manque. */
+export function trancheLabel(tranche: number | null | undefined, population?: number | null): string {
   const labels: Record<number, string> = {
     0:  "Moins de 100 hab.",
     1:  "100 – 499 hab.",
@@ -34,7 +37,8 @@ export function trancheLabel(tranche: number | null | undefined): string {
     9:  "50 000 – 99 999 hab.",
     10: "100 000 hab. et plus",
   };
-  return labels[tranche ?? 0] ?? "—";
+  const t = population ? SEUILS_TRANCHES.filter((s) => population >= s).length : tranche;
+  return t != null ? labels[t] ?? "—" : "—";
 }
 
 export function diffColor(diff: number | null): string {

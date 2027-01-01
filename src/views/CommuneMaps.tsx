@@ -378,3 +378,34 @@ export const DvfSalesMap = forwardRef<DvfSalesMapHandle, { pointsData: { mode: s
     </div>
   );
 });
+
+// ── Déménagements : traits entre la commune et ses 15 premiers échanges ──────
+
+export function FluxMap({ centre, communes, couleur, sens }: {
+  centre: [number, number] | null;
+  communes: { code: string; nom: string; nb: number; centre: [number, number] | null }[];
+  couleur: string; sens: "arrivees" | "departs";
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!containerRef.current || !centre) return;
+    const map = L.map(containerRef.current, { scrollWheelZoom: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
+    const max = Math.max(...communes.map((c) => c.nb), 1);
+    const points: L.LatLngExpression[] = [centre];
+    // Les plus petits d'abord : les flux importants restent au-dessus
+    for (const c of [...communes].reverse()) {
+      if (!c.centre) continue;
+      points.push(c.centre);
+      const texte = document.createElement("span");
+      texte.textContent = `${c.nom} : ${c.nb.toLocaleString("fr-FR")} ${sens === "arrivees" ? "arrivées" : "départs"}`;
+      L.polyline([centre, c.centre], { color: couleur, weight: 1.5 + 8 * (c.nb / max), opacity: 0.6 }).bindTooltip(texte, { sticky: true }).addTo(map);
+      L.circleMarker(c.centre, { radius: 4 + 5 * Math.sqrt(c.nb / max), color: "#fff", weight: 1.5, fillColor: couleur, fillOpacity: 1 }).bindTooltip(texte).addTo(map);
+    }
+    L.circleMarker(centre, { radius: 7, color: "#fff", weight: 2, fillColor: "#0f172a", fillOpacity: 1 }).addTo(map);
+    map.fitBounds(L.latLngBounds(points), { padding: [24, 24], maxZoom: 12 });
+    return () => { map.remove(); };
+  }, [centre, communes, couleur, sens]);
+  if (!centre) return null;
+  return <div ref={containerRef} className="h-[380px] rounded-xl overflow-hidden z-0" />;
+}

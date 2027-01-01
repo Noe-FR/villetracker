@@ -18,7 +18,7 @@ export function SectionTitle({ title, sub, right }: { title: string; sub?: strin
 
 export function Panel({
   title, children, source, right, className = "",
-}: { title: string; children: ReactNode; source?: string; right?: ReactNode; className?: string }) {
+}: { title: ReactNode; children: ReactNode; source?: string; right?: ReactNode; className?: string }) {
   return (
     <section className={`bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col ${className}`}>
       <div className="flex items-start justify-between gap-3 mb-3">
