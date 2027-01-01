@@ -446,7 +446,6 @@ export function Delinquance({ data, year }: { data: DelinquanceData | null | und
 
 export interface RisquesData {
   risques: [string, string][] | null; sismicite: number | null; radon: number | null;
-  argiles_nb_batiments: number | null; argiles_pct_fort: number | null; argiles_pct_moyen: number | null; argiles_pct_faible: number | null; argiles_pct_nul: number | null;
   dicrim_annee: number | null; tim_date: string | null;
   zones_inondables: string[]; territoires_inondation: string[]; programmes_inondation: string[];
   mouvements: Record<string, number>; cavites: Record<string, number>;
@@ -474,14 +473,12 @@ function Niveau({ titre, niveau, max, libelle }: { titre: string; niveau: number
 export function Risques({ data, reperes }: { data: RisquesData | null | undefined; reperes: Reperes }) {
   const [tout, setTout] = useState(false);
   if (!data?.catastrophes) return <Vide label="Risques : données non disponibles pour cette commune." />;
-  // Commune au code récent : séismes, radon et argiles sont connus, pas son dossier de risques
+  // Commune au code récent : séismes et radon sont connus, pas son dossier de risques
   const dossier = data.risques != null, recenses = data.risques ?? [];
   const cat = data.catastrophes, moyenne = repere(reperes, "catnat_par_commune");
   const types = Object.entries(cat.reduce<Record<string, number>>((t, c) => ({ ...t, [c.libelle]: (t[c.libelle] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
   const debut = 1982, fin = new Date().getFullYear();
   const parAn = Array.from({ length: fin - debut + 1 }, (_, i) => ({ annee: debut + i, nb: cat.filter((c) => Number(c.debut.slice(0, 4)) === debut + i).length }));
-  const argiles = ([["Exposition forte", data.argiles_pct_fort], ["Exposition moyenne", data.argiles_pct_moyen], ["Exposition faible", data.argiles_pct_faible], ["Non exposés", data.argiles_pct_nul]] as [string, number | null][])
-    .flatMap(([label, v]) => (v == null ? [] : [{ label, valeur: v }]));
   // Un risque détaillé (n° à 3 chiffres) se range sous son risque principal (2 chiffres)
   const principaux = recenses.filter(([n]) => n.length <= 2);
   const details = (n: string) => recenses.filter(([x]) => x.length > 2 && x.startsWith(n)).map(([, t]) => t);
@@ -515,12 +512,6 @@ export function Risques({ data, reperes }: { data: RisquesData | null | undefine
           </Panel>
         )}
         {types.length > 0 && <Panel title="Par type d'événement" source="Source : Géorisques (GASPAR)"><BarresVsFrance format={fmt.nb} items={types.map(([label, valeur]) => ({ label, valeur }))} /></Panel>}
-        {argiles.length > 0 && (
-          <Panel title="Sols argileux : les bâtiments exposés aux fissures" source={`Source : ClimaScore, d'après la carte 2026 du BRGM${data.argiles_nb_batiments ? ` et ${fmt.nb(data.argiles_nb_batiments)} bâtiments` : ""}`}>
-            <BarresVsFrance format={fmt.pct1} max={100} items={argiles} />
-            <p className="text-xs text-slate-400 mt-3">L&apos;argile gonfle avec la pluie et se rétracte avec la sécheresse, ce qui peut fissurer les maisons.</p>
-          </Panel>
-        )}
         {principaux.length > 0 && (
           <Panel title="Risques recensés dans la commune" source="Source : Géorisques (GASPAR)">
             <ul className="space-y-2">{principaux.map(([n, t]) => (
