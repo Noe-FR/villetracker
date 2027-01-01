@@ -29,7 +29,7 @@ const SOURCES: Array<{ producteur: string; donnees: string; url: string }> = [
   { producteur: "Ministère de l'Intérieur (SSMSI)", donnees: "Délinquance enregistrée par la police et la gendarmerie", url: "https://www.interieur.gouv.fr/Interstats" },
   { producteur: "DREES", donnees: "Accès aux soins (accessibilité potentielle localisée)", url: "https://drees.solidarites-sante.gouv.fr" },
   { producteur: "Géorisques (BRGM, ministère de la Transition écologique)", donnees: "Risques naturels et technologiques, catastrophes naturelles", url: "https://www.georisques.gouv.fr" },
-  { producteur: "Ecolab / ClimaScore", donnees: "Potentiel radon, exposition des bâtiments aux sols argileux", url: "https://www.data.gouv.fr" },
+  { producteur: "Ecolab", donnees: "Potentiel radon des communes", url: "https://www.data.gouv.fr" },
   { producteur: "Ministère de la Santé (ARS)", donnees: "Contrôle sanitaire de l'eau potable (Hub'Eau)", url: "https://hubeau.eaufrance.fr" },
   { producteur: "ADEME / Ecolab", donnees: "Émissions de gaz à effet de serre", url: "https://www.ademe.fr" },
   { producteur: "Agence ORE (Enedis, GRDF)", donnees: "Consommation d'énergie", url: "https://www.agenceore.fr" },
