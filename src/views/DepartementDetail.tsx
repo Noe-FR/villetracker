@@ -3,7 +3,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, BarChart2, Briefcase, Building2, ChevronLeft, ChevronRight, Home, ListOrdered, MapPin,
+  ArrowLeft, BarChart2, Briefcase, Building2, ChevronLeft, ChevronRight, Home, ListOrdered, MapPin, ShieldAlert,
   ShieldCheck, Users, Vote, Zap, GitCompare,
 } from "lucide-react";
 import type { ComparaisonDepartements, DepartementData } from "../types";
@@ -20,6 +20,7 @@ import { OngletImmobilier } from "../components/departement/onglets/Immobilier";
 import { OngletEnergie } from "../components/departement/onglets/Energie";
 import { OngletServices } from "../components/departement/onglets/Services";
 import { OngletEconomie } from "../components/departement/onglets/Economie";
+import { OngletSecurite } from "../components/departement/onglets/Securite";
 import { OngletElections } from "../components/departement/onglets/Elections";
 
 // Leaflet touche `window` au chargement : carte chargée côté client uniquement
@@ -30,7 +31,7 @@ const DepartementMiniMap = dynamic(
 
 export type OngletDept =
   | "general" | "finances" | "classement" | "comparaison" | "demographie"
-  | "economie" | "immobilier" | "energie" | "services" | "elections";
+  | "economie" | "immobilier" | "energie" | "services" | "securite" | "elections";
 
 const ONGLETS: Array<{ id: OngletDept; label: string; icon: React.ElementType }> = [
   { id: "general", label: "Général", icon: Home },
@@ -42,6 +43,7 @@ const ONGLETS: Array<{ id: OngletDept; label: string; icon: React.ElementType }>
   { id: "immobilier", label: "Immobilier", icon: Building2 },
   { id: "energie", label: "Énergie & Territoire", icon: Zap },
   { id: "services", label: "Services", icon: ShieldCheck },
+  { id: "securite", label: "Sécurité & Risques", icon: ShieldAlert },
   { id: "elections", label: "Élections", icon: Vote },
 ];
 
@@ -257,6 +259,7 @@ export function DepartementDetail({ d, comparaison }: { d: DepartementData; comp
         {onglet === "immobilier" && <OngletImmobilier d={d} annee={annee} />}
         {onglet === "energie" && <OngletEnergie d={d} annee={annee} />}
         {onglet === "services" && <OngletServices d={d} annee={annee} />}
+        {onglet === "securite" && <OngletSecurite d={d} annee={annee} />}
         {onglet === "elections" && <OngletElections d={d} />}
       </main>
     </div>

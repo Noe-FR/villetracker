@@ -4,7 +4,9 @@ import {
 } from "recharts";
 import type { DepartementData } from "@/src/types";
 import { fmt } from "@/src/utils/texte";
+import { LogementDetail } from "../../commune/CadreDeVie";
 import { aLAnnee, derniere, serie } from "../analyse";
+import { millesimes, repereFrance } from "../cadre";
 import { CarteClassement } from "../Sections";
 import { LigneFr, Panel, SectionTitle, Vide } from "../ui";
 
@@ -15,6 +17,17 @@ const SERIES = [
 ];
 
 export function OngletImmobilier({ d, annee }: { d: DepartementData; annee: number }) {
+  return (
+    <div className="space-y-8">
+      <Ventes d={d} annee={annee} />
+      <LogementDetail year={annee} reperes={repereFrance(d)}
+        data={{ ...millesimes(d, "log:"), superficie_km2: d.superficie_km2 ?? null, densite: d.stats.densite?.dept.at(-1)?.valeur ?? null }} />
+    </div>
+  );
+}
+
+/** Prix, ventes et loyers (absents d'Alsace-Moselle et de Mayotte, hors du fichier des ventes). */
+function Ventes({ d, annee }: { d: DepartementData; annee: number }) {
   const prix = derniere(d, "prix_m2", annee);
   if (!prix) return <Vide label="Pas de données immobilières pour ce département." />;
   const y = prix.annee;

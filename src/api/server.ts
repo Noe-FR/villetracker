@@ -77,6 +77,9 @@ export const serverApi = {
     fetchJson<ReperesDepartement>(`/geo/departement/${encodeURIComponent(code)}/reperes`),
 
   // Tous les départements sur une sélection d'indicateurs (onglet Comparaison).
+  getCadreDepartement: (code: string, ressource: string) =>
+    fetchJson<unknown>(`/cadre-de-vie/departement/${encodeURIComponent(code)}/${ressource}`),
+
   getDepartementsComparaison: () =>
     fetchJson<ComparaisonDepartements>(`/geo/departements/comparaison`),
 

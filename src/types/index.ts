@@ -525,6 +525,7 @@ export interface DepartementData {
   region: string | null;
   nb_communes: number;
   population: number | null;
+  superficie_km2?: number | null;
   lastmod: string | null;
   annees: Record<string, number | null>;
   /** indicateur → séries annuelles du département et de la France */

@@ -1,5 +1,7 @@
 import type { DepartementData } from "@/src/types";
 import { fmt } from "@/src/utils/texte";
+import { AccesSoins } from "../../commune/CadreDeVie";
+import { millesimes, repereFrance } from "../cadre";
 import { aLAnnee, derniere, derniereAnneeFamille, famille } from "../analyse";
 import { BarresVsFrance, Ligne, Panel, Vide } from "../ui";
 
@@ -15,6 +17,15 @@ const CATEGORIES: Record<string, { label: string; couleur: string }> = {
 };
 
 export function OngletServices({ d, annee }: { d: DepartementData; annee: number }) {
+  return (
+    <div className="space-y-8">
+      <AccesSoins data={millesimes(d, "apl:", (k) => `apl_${k}`)} reperes={repereFrance(d)} year={annee} rangs={d.rangs} />
+      <Equipements d={d} annee={annee} />
+    </div>
+  );
+}
+
+function Equipements({ d, annee }: { d: DepartementData; annee: number }) {
   const a = derniereAnneeFamille(d, "equip:", annee);
   if (a == null) return <Vide label="Pas de données sur les équipements pour ce département." />;
   const pop = d.stats.population?.dept.at(-1)?.valeur;

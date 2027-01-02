@@ -68,6 +68,9 @@ export const api = {
   getReperesDepartement: (code: string) =>
     fetchJson<ReperesDepartement>(`${BASE}/departements/${encodeURIComponent(code)}/reperes`),
 
+  getCadreDepartement: <T>(code: string, ressource: string) =>
+    fetchJson<T>(`${BASE}/departements/${encodeURIComponent(code)}/cadre/${ressource}`),
+
   getDepartementsComparaison: () =>
     fetchJson<ComparaisonDepartements>(`${BASE}/departements/comparaison`),
 

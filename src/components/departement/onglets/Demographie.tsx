@@ -1,10 +1,29 @@
+'use client';
 import type { DepartementData } from "@/src/types";
 import { fmt } from "@/src/utils/texte";
+import { Demenagements, FamillesMenages, type DemenagementsData } from "../../commune/CadreDeVie";
+import { millesimes, repereFrance, useCadre } from "../cadre";
+import { Diplomes } from "../Diplomes";
 import { aLAnnee, derniere, derniereAnneeFamille, evolutionPopulation, famille, serie } from "../analyse";
 import { CourbePopulation } from "../Sections";
 import { BarresVsFrance, Ligne, LigneFr, Panel, SectionTitle, Vide } from "../ui";
 
 export function OngletDemographie({ d, annee }: { d: DepartementData; annee: number }) {
+  const demenagements = useCadre<DemenagementsData>(d.code, "demenagements");
+  return (
+    <div className="space-y-8">
+      <Habitants d={d} annee={annee} />
+      <Diplomes d={d} annee={annee} />
+      <FamillesMenages data={millesimes(d, "men:")} reperes={repereFrance(d)} year={annee} />
+      {demenagements.etat === "charge"
+        ? <div className="h-64 rounded-2xl bg-slate-900 border border-slate-800 animate-pulse" />
+        : !demenagements.data?.annee ? <Vide label="Déménagements : l'INSEE ne publie pas ces chiffres pour ce département." />
+        : <Demenagements data={demenagements.data} nom={d.nom ?? d.code} year={annee} departement />}
+    </div>
+  );
+}
+
+function Habitants({ d, annee }: { d: DepartementData; annee: number }) {
   const points = serie(d, "population");
   const pop = derniere(d, "population", annee);
   if (!pop) return <Vide label="Pas de données démographiques pour ce département." />;
