@@ -48,6 +48,7 @@ import { BarresVsFrance, EcartChip, Panel } from "../components/ui/kit";
 import { fmt } from "../utils/texte";
 import type { ReperesDepartement } from "../types";
 import { parHabitant, ratio, repere, texteRepere } from "../components/commune/reperes";
+import { BudgetsAnnexes, ControlesEau, DestinationsTravail, EnergieParSecteur, EtoilesHebergements, OrigineRevenus } from "../components/commune/Complements";
 import { AccesSoins, Delinquance, Demenagements, FamillesMenages, LogementDetail, Risques } from "../components/commune/CadreDeVie";
 import { ComparaisonStrate } from "../components/commune/ComparaisonStrate";
 
@@ -656,7 +657,7 @@ function FiscaliteProSection({ data }: { data: FiscaliteProData }) {
           </h3>
           {data.intercommunalite && (
             <p className="text-xs text-slate-500 mt-0.5">
-              EPCI {data.intercommunalite}
+              {data.intercommunalite}
             </p>
           )}
         </div>
@@ -2160,6 +2161,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                   </div>
                 );
               })()}
+              <BudgetsAnnexes code={codeInsee!} year={year} />
             </div>
             )}
 
@@ -2285,6 +2287,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                         data={energie.gaz}
                       />
                     </div>
+                    <EnergieParSecteur code={codeInsee!} year={year} />
                   </>
                 )}
 
@@ -2465,6 +2468,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                           </div>
                         </div>
                       )}
+
+                      <ControlesEau code={codeInsee!} year={year} />
 
                       {/* Historique */}
                       {eau.series.length > 1 && (
@@ -3375,6 +3380,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                         <EmptyBlock label="Revenus non disponibles." />
                       )}
 
+                      {rev && !rev.secret_statistique && <OrigineRevenus code={codeInsee!} year={year} />}
+
                       {/* Emploi / CSP */}
                       {emp && (
                         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
@@ -3521,6 +3528,8 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                           )}
                         </div>
                       )}
+
+                      <DestinationsTravail code={codeInsee!} year={year} />
 
                       {/* Logement */}
                       {log && (
@@ -3734,6 +3743,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                     <p className="text-xs text-slate-500 mt-3">Source : INSEE · millésime {inseeServicesData.tourisme.annee}</p>
                   </div>
                 )}
+                <EtoilesHebergements code={codeInsee!} year={year} />
               </div>
             )}
 

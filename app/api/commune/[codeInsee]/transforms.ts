@@ -201,7 +201,7 @@ export function transformFiscalitePro(raw: any) {
     disponible:      true,
     code_insee:      raw.code_insee ?? "",
     annee:           s.annee ?? 0,
-    intercommunalite: s.siren_epci ?? "",
+    intercommunalite: s.nom_epci ?? s.siren_epci ?? "",
     taux,
   };
 }
