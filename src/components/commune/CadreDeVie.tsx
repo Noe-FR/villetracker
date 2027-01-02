@@ -25,21 +25,21 @@ const AXE = { fill: "#94a3b8", fontSize: 11 };
 const BULLE = { backgroundColor: "#0f172a", border: "1px solid #334155", borderRadius: 8, fontSize: 12, color: "#f1f5f9" };
 
 /** Année la plus proche de celle choisie en haut de page ; à égalité, la plus récente (même règle que l'API). */
-function anneeProche(annees: number[], choisie: number): number | null {
+export function anneeProche(annees: number[], choisie: number): number | null {
   return annees.length ? annees.reduce((m, a) => { const d = Math.abs(a - choisie) - Math.abs(m - choisie); return d < 0 || (d === 0 && a > m) ? a : m; }) : null;
 }
-const Annees = createContext<{ choisie: number; affichee: number } | null>(null);
+export const Annees = createContext<{ choisie: number; affichee: number } | null>(null);
 
 /** « données datant de … » en rouge si l'année choisie n'existe pas dans la source. */
-function Datation() {
+export function Datation() {
   const a = useContext(Annees);
   return a && a.choisie !== a.affichee ? <span className="ml-2 text-xs font-medium text-red-400">données datant de {a.affichee}</span> : null;
 }
 /** Panneau d'une seule année : son titre signale une donnée d'une autre année. */
-const PanelAnnee = ({ title, ...p }: ComponentProps<typeof Panel>) => <Panel {...p} title={<>{title}<Datation /></>} />;
+export const PanelAnnee = ({ title, ...p }: ComponentProps<typeof Panel>) => <Panel {...p} title={<>{title}<Datation /></>} />;
 
 /** Ligne de l'année à afficher et repères de cette même année. */
-type Millesimes = { annees: Ligne[]; reperes?: Record<string, ReperesDepartement["indicateurs"]> };
+export type Millesimes = { annees: Ligne[]; reperes?: Record<string, ReperesDepartement["indicateurs"]> };
 function choisir(data: Millesimes | null | undefined, year: number, reperes: Reperes): { l: Ligne | null; reperes: Reperes } {
   const an = anneeProche(data?.annees.map((x) => x.annee) ?? [], year);
   return { l: data?.annees.find((x) => x.annee === an) ?? null,
@@ -108,7 +108,7 @@ export function FamillesMenages({ data, reperes: tous, year }: { data: Millesime
         {carte("Familles monoparentales", "fam_monoparentales", "nb_familles")}
         {carte("Couples avec enfants, parmi les familles", "fam_couple_avec_enfants", "nb_familles")}
       </div>
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <PanelAnnee title="Qui vit dans les logements ?" source={source}>
           <Parts {...dep} base="nb_menages" cles={[["men_femme_seule", "Femme seule"], ["men_homme_seul", "Homme seul"], ["men_couple_sans_enfant", "Couple sans enfant"],
             ["men_couple_avec_enfants", "Couple avec enfants"], ["men_monoparental", "Famille monoparentale"], ["men_sans_famille", "Colocation, autres"]]} />
@@ -198,7 +198,7 @@ export function LogementDetail({ data, reperes: tous, year }: { data: LogementDe
         {carte("Pièces par logement", "nb_pieces", "nb_rp", "pièces")}
         {carte("Installés depuis, en moyenne", "annees_rp", "nb_rp", "ans")}
       </div>
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <PanelAnnee title="Époque de construction" source={`${source}, construites avant ${l.annee - 2}`}
           right={<Bascule options={Object.keys(BATI) as (keyof typeof BATI)[]} value={bati} onChange={setBati} label={(x) => BATI[x]} />}>
           <Parts {...dep} base={{ rp: "nb_rp", maisons: "nb_rp_maisons", appartements: "nb_rp_appartements" }[bati]} cles={([["avant_1919", "Avant 1919"], ["1919_1945", "1919 à 1945"], ["1946_1970", "1946 à 1970"],
@@ -253,15 +253,20 @@ export function LogementDetail({ data, reperes: tous, year }: { data: LogementDe
 // ── Déménagements ────────────────────────────────────────────────────────────
 
 export interface FluxCommune { code: string; nom: string; dep: string | null; nb: number; centre: [number, number] | null }
-interface Bilan { total: number; departement: number; region: number; france: number; etranger: number; communes: FluxCommune[]; departements: { code: string; nom: string; nb: number }[] }
+interface Bilan { total: number; departement: number; region: number; france: number; etranger: number; communes: FluxCommune[]; departements: { code: string; nom: string; nb: number; centre?: [number, number] | null }[] }
 export interface DemenagementsData {
   annee: number | null; centre: [number, number] | null; restes: number; population: number; arrivees: Bilan; departs: Bilan; solde_france: number; taux_arrivee: number | null;
+  /** Fiche département seulement */
+  interne?: number; taux_arrivee_france?: number | null;
 }
 
-export function Demenagements({ data, nom, year }: { data: DemenagementsData | null | undefined; nom: string; year: number }) {
+/** `departement` : la fiche est celle d'un département, les flux sont ceux avec les autres départements. */
+export function Demenagements({ data, nom, year, departement = false }: { data: DemenagementsData | null | undefined; nom: string; year: number; departement?: boolean }) {
   const [sens, setSens] = useState<"arrivees" | "departs">("arrivees");
   if (!data?.annee) return null;
   const { arrivees: a, departs: d } = data, f = data[sens], couleur = sens === "arrivees" ? BLEU : ORANGE;
+  const ici = departement ? "du département" : `de ${nom}`;
+  const flux: FluxCommune[] = departement ? f.departements.map((x) => ({ ...x, dep: null, centre: x.centre ?? null })) : f.communes;
   const signe = data.solde_france > 0 ? "+" : data.solde_france < 0 ? "−" : "";
   const source = `Source : INSEE, recensement ${data.annee}. Estimations issues d'un sondage : en dessous de 200 personnes, ce sont des ordres de grandeur.`;
   return (
@@ -270,30 +275,35 @@ export function Demenagements({ data, nom, year }: { data: DemenagementsData | n
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-white">Qui arrive, qui part ?<Datation /></h2>
-          <p className="text-xs text-slate-400 mt-0.5">Commune habitée un an plus tôt</p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {departement ? <>Département habité un an plus tôt{data.interne ? <>. En plus, {fmt.nb(data.interne)} personnes ont changé de commune sans quitter le département</> : null}.</> : "Commune habitée un an plus tôt"}
+          </p>
         </div>
         <Bascule options={["arrivees", "departs"] as const as ("arrivees" | "departs")[]} value={sens} onChange={setSens} label={(x) => (x === "arrivees" ? "Arrivées" : "Départs")} />
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Arrivées en un an" value={fmt.nb(a.total)} size="sm" subValue={data.taux_arrivee != null ? `${fmt.pct1(data.taux_arrivee)} des habitants` : undefined} />
+        <StatCard label="Arrivées en un an" value={fmt.nb(a.total)} size="sm" subValue={data.taux_arrivee != null ? `${fmt.pct1(data.taux_arrivee)} des habitants${data.taux_arrivee_france != null ? ` · France ${fmt.pct1(data.taux_arrivee_france)}` : ""}` : undefined} />
         <StatCard label="Dont venus de l'étranger" value={fmt.nb(a.etranger)} size="sm" />
-        <StatCard label="Départs vers la France" value={fmt.nb(d.total)} size="sm" subValue="Vers l'étranger : inconnu" />
+        <StatCard label={departement ? "Départs vers un autre département" : "Départs vers la France"} value={fmt.nb(d.total)} size="sm" subValue="Vers l'étranger : inconnu" />
         <StatCard label="Solde avec la France" value={`${signe}${fmt.nb(Math.abs(data.solde_france))}`} size="sm" subValue="Arrivées moins départs, hors étranger" />
       </div>
       {f.total === 0 ? <Vide label={sens === "arrivees" ? "Aucune arrivée relevée par le recensement cette année-là." : "Aucun départ relevé par le recensement cette année-là."} /> : (
-      <div className="grid lg:grid-cols-5 gap-4">
-        <PanelAnnee title={sens === "arrivees" ? `D'où viennent les nouveaux habitants de ${nom} ?` : `Où vont ceux qui quittent ${nom} ?`} source={source} className="lg:col-span-3">
-          <FluxMap centre={data.centre} communes={f.communes} couleur={couleur} sens={sens} />
-          <p className="text-xs text-slate-400 mt-2">Les 15 premières communes. Plus le trait est épais, plus il y a de personnes.</p>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <PanelAnnee title={sens === "arrivees" ? `D'où viennent les nouveaux habitants ${ici} ?` : `Où vont ceux qui quittent ${departement ? "le département" : nom} ?`} source={source} className="lg:col-span-3">
+          <FluxMap centre={data.centre} communes={flux} couleur={couleur} sens={sens} />
+          <p className="text-xs text-slate-400 mt-2">{departement ? "Les 15 premiers départements" : "Les 15 premières communes"}. Plus le trait est épais, plus il y a de personnes.</p>
         </PanelAnnee>
-        <PanelAnnee title={sens === "arrivees" ? "Principales communes d'origine" : "Principales destinations"} source={source} className="lg:col-span-2">
-          <BarresVsFrance format={fmt.nb} items={f.communes.map((c) => ({ label: `${c.nom}${c.dep ? ` (${c.dep})` : ""}`, valeur: c.nb, couleur }))} />
+        <PanelAnnee title={departement ? (sens === "arrivees" ? "Principaux départements d'origine" : "Principaux départements de destination") : sens === "arrivees" ? "Principales communes d'origine" : "Principales destinations"} source={source} className="lg:col-span-2">
+          <BarresVsFrance format={fmt.nb} items={flux.map((c) => ({ label: `${c.nom}${departement ? ` (${c.code})` : c.dep ? ` (${c.dep})` : ""}`, valeur: c.nb, couleur }))} />
         </PanelAnnee>
         <PanelAnnee title="De près ou de loin ?" source={source} className="lg:col-span-2">
-          <BarresVsFrance format={fmt.pct1} max={100} items={([["Même département", f.departement], ["Reste de la région", f.region], ["Reste de la France", f.france], ...(sens === "arrivees" ? [["Étranger", f.etranger]] : [])] as [string, number][])
+          <BarresVsFrance format={fmt.pct1} max={100} items={([...(departement ? [] : [["Même département", f.departement]]), ["Reste de la région", f.region], ["Reste de la France", f.france], ...(sens === "arrivees" ? [["Étranger", f.etranger]] : [])] as [string, number][])
             .map(([label, n]) => ({ label: `${label} (${fmt.nb(n)})`, valeur: f.total ? (100 * n) / f.total : 0, couleur }))} />
         </PanelAnnee>
-        {f.departements.length > 0 && <PanelAnnee title="Principaux autres départements" source={source} className="lg:col-span-3">
+        {departement && f.communes.length > 0 && <PanelAnnee title={sens === "arrivees" ? "Principales communes d'origine" : "Principales communes de destination"} source={source} className="lg:col-span-3">
+          <BarresVsFrance format={fmt.nb} items={f.communes.map((c) => ({ label: `${c.nom}${c.dep ? ` (${c.dep})` : ""}`, valeur: c.nb, couleur }))} />
+        </PanelAnnee>}
+        {!departement && f.departements.length > 0 && <PanelAnnee title="Principaux autres départements" source={source} className="lg:col-span-3">
           <BarresVsFrance format={fmt.nb} items={f.departements.map((x) => ({ label: `${x.nom} (${x.code})`, valeur: x.nb, couleur }))} />
         </PanelAnnee>}
       </div>
@@ -308,7 +318,10 @@ export function Demenagements({ data, nom, year }: { data: DemenagementsData | n
 const SOINS: [string, string, string][] = [["generalistes", "Médecins généralistes", "consultations par an et par habitant"], ["infirmiers", "Infirmiers", "ETP pour 100 000 hab."],
   ["kinesitherapeutes", "Kinésithérapeutes", "ETP pour 100 000 hab."], ["dentistes", "Chirurgiens-dentistes", "ETP pour 100 000 hab."], ["sages_femmes", "Sages-femmes", "ETP pour 100 000 femmes"]];
 
-export function AccesSoins({ data, reperes: tous, year }: { data: Millesimes | null | undefined; reperes: Reperes; year: number }) {
+export type Rangs = Record<string, { rang: number; nb: number; annee: number }>;
+
+/** `rangs` : fiche département, place parmi les départements (1 = le mieux doté) pour sa dernière année. */
+export function AccesSoins({ data, reperes: tous, year, rangs }: { data: Millesimes | null | undefined; reperes: Reperes; year: number; rangs?: Rangs }) {
   const { l, reperes } = choisir(data, year, tous);
   if (l?.apl_generalistes == null) return null;
   const nom = reperes?.nom ?? "Département", an0 = data!.annees[0].annee;
@@ -320,9 +333,9 @@ export function AccesSoins({ data, reperes: tous, year }: { data: Millesimes | n
     <section className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-white">Accès aux soins<Datation /></h2>
-        <p className="text-xs text-slate-400 mt-0.5">Tient compte des soignants des communes voisines, de leur activité et de l&apos;âge des habitants.</p>
+        <p className="text-xs text-slate-400 mt-0.5">Tient compte des soignants des communes voisines, de leur activité et de l&apos;âge des habitants.{rangs && " Moyenne des communes, pondérée par leur population."}</p>
       </div>
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <PanelAnnee title="Consultations de généraliste accessibles, par an et par habitant" source={source}>
           <BarresVsFrance format={dix} refLabel={nom} items={[...barre("Tous les médecins", "generalistes"), ...barre("Sans ceux de plus de 65 ans", "generalistes_65"),
             ...barre("Sans ceux de plus de 62 ans", "generalistes_62"), ...barre("Sans ceux de plus de 60 ans", "generalistes_60")]} />
@@ -334,7 +347,7 @@ export function AccesSoins({ data, reperes: tous, year }: { data: Millesimes | n
               <thead><tr className="text-slate-400 text-right">
                 <th className="text-left font-medium py-1.5">Profession</th>
                 {data!.annees.map((a) => <th key={a.annee} className="font-medium px-2">{a.annee}</th>)}
-                <th className="font-medium px-2">{nom}</th><th className="font-medium pl-2">France</th>
+                <th className="font-medium px-2">{nom}</th>{rangs ? <th className="font-medium pl-2">Rang</th> : <th className="font-medium pl-2">France</th>}
               </tr></thead>
               <tbody>{SOINS.map(([k, n, u]) => {
                 const r = repere(reperes, `apl:${k}`), f = k === "generalistes" ? dix : fmt.nb;
@@ -342,12 +355,14 @@ export function AccesSoins({ data, reperes: tous, year }: { data: Millesimes | n
                   <tr key={k} className="border-t border-slate-800 text-right tabular-nums">
                     <td className="text-left py-2 text-slate-300">{n}<span className="block text-[10px] text-slate-500">{u}</span></td>
                     {data!.annees.map((a, i) => <td key={a.annee} className={`px-2 ${a.annee === l.annee ? "text-white font-semibold" : "text-slate-400"}`}>{a[`apl_${k}`] == null ? "—" : f(a[`apl_${k}`]!)}</td>)}
-                    <td className="px-2 text-slate-400">{r ? f(r.dept) : "—"}</td><td className="pl-2 text-slate-400">{r?.fr != null ? f(r.fr) : "—"}</td>
+                    <td className="px-2 text-slate-400">{r ? f(r.dept) : "—"}</td>{rangs
+                      ? <td className="pl-2 text-slate-400 whitespace-nowrap">{rangs[`apl:${k}`] ? `${rangs[`apl:${k}`].rang}ᵉ / ${rangs[`apl:${k}`].nb}` : "—"}</td>
+                      : <td className="pl-2 text-slate-400">{r?.fr != null ? f(r.fr) : "—"}</td>}
                   </tr>);
               })}</tbody>
             </table>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">ETP : équivalent temps plein.</p>
+          <p className="text-[11px] text-slate-500 mt-2">ETP : équivalent temps plein.{rangs?.["apl:generalistes"] && ` Rang parmi les départements en ${rangs["apl:generalistes"].annee} : 1ᵉʳ = accès le plus facile.`}</p>
         </Panel>
       </div>
     </section>
@@ -357,17 +372,17 @@ export function AccesSoins({ data, reperes: tous, year }: { data: Millesimes | n
 
 // ── Délinquance ──────────────────────────────────────────────────────────────
 
-interface PointDelinquance { annee: number; nombre: number | null; taux: number | null; estimation: number | null; taux_departement: number | null; taux_france: number | null }
+interface PointDelinquance { annee: number; nombre: number | null; taux: number | null; estimation: number | null; taux_departement: number | null; taux_france: number | null; rang?: number; nb?: number }
 export interface DelinquanceData {
   departement: string | null; population: number | null;
   indicateurs: { nom: string; serie: PointDelinquance[] }[];
   departement_seul: { nom: string; serie: { annee: number; nombre: number | null; taux: number | null }[] }[];
 }
 const CAMBRIOLAGES = "Cambriolages de logement";
-const taux2 = (n: number) => (n < 10 ? n.toFixed(1).replace(".", ",") : fmt.nb(n));
+const taux2 = (n: number) => (n < 10 ? n.toFixed(n <= 0 || n >= 1 ? 1 : n >= 0.1 ? 2 : 3).replace(".", ",") : fmt.nb(n));
 
-export function Delinquance({ data, year }: { data: DelinquanceData | null | undefined; year: number }) {
-  if (!data?.indicateurs.length) return <Vide label="Délinquance : données non disponibles pour cette commune." />;
+export function Delinquance({ data, year, departement = false }: { data: DelinquanceData | null | undefined; year: number; departement?: boolean }) {
+  if (!data?.indicateurs.length) return <Vide label={`Délinquance : données non disponibles pour ${departement ? "ce département" : "cette commune"}.`} />;
   const nom = data.departement ?? "Département";
   const annee = anneeProche(data.indicateurs.flatMap((i) => i.serie.map((p) => p.annee)), year)!;
   const point = (serie: PointDelinquance[]): PointDelinquance =>
@@ -381,13 +396,13 @@ export function Delinquance({ data, year }: { data: DelinquanceData | null | und
       <div>
         <h2 className="text-lg font-bold text-white">Délinquance enregistrée<Datation /></h2>
         <p className="text-xs text-slate-400 mt-0.5 max-w-3xl">
-          Faits commis dans la commune et connus de la police ou de la gendarmerie. Le taux est calculé sur les habitants : une ville touristique, étudiante ou commerçante
-          accueille bien plus de monde, son taux paraît donc plus élevé. Une hausse peut aussi venir de plaintes plus nombreuses.
+          Faits commis dans {departement ? "le département" : "la commune"} et connus de la police ou de la gendarmerie. Le taux est calculé sur les habitants : {departement ? "un département touristique ou très fréquenté" : "une ville touristique, étudiante ou commerçante"}
+          {" "}accueille bien plus de monde, son taux paraît donc plus élevé. Une hausse peut aussi venir de plaintes plus nombreuses.
         </p>
       </div>
       {connus.length > 0 && (
         <PanelAnnee title={`Pour 1 000 habitants en ${annee}`} source={`${source}. Cambriolages : pour 1 000 logements. AFD : usage de stupéfiants puni d'une amende forfaitaire.`}>
-          <BarresVsFrance format={taux2} refLabel={nom} items={connus.map((i) => { const p = point(i.serie); return { label: `${i.nom} (${fmt.nb(p.nombre!)})`, valeur: p.taux ?? 0, fr: p.taux_departement }; })} />
+          <BarresVsFrance format={taux2} refLabel={departement ? "France" : nom} items={connus.map((i) => { const p = point(i.serie); return { label: `${i.nom} (${fmt.nb(p.nombre!)})`, valeur: p.taux ?? 0, fr: departement ? p.taux_france : p.taux_departement }; })} />
         </PanelAnnee>
       )}
       {secrets.length > 0 && (
@@ -399,7 +414,7 @@ export function Delinquance({ data, year }: { data: DelinquanceData | null | und
       <div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300 mb-3">
           <span className="font-semibold text-white">Évolution depuis {data.indicateurs[0].serie[0].annee}</span>
-          {([["Commune", BLEU], [nom, GRIS], ["France", ORANGE]] as const).map(([n, c]) => <span key={n} className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded" style={{ background: c }} />{n}</span>)}
+          {((departement ? [[nom, BLEU], ["France", ORANGE]] : [["Commune", BLEU], [nom, GRIS], ["France", ORANGE]]) as [string, string][]).map(([n, c]) => <span key={n} className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded" style={{ background: c }} />{n}</span>)}
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
           {tri.map((i) => {
@@ -408,16 +423,17 @@ export function Delinquance({ data, year }: { data: DelinquanceData | null | und
               <div key={i.nom} className="bg-slate-900 border border-slate-800 rounded-xl p-3">
                 <p className="text-xs font-medium text-slate-200 min-h-8">{i.nom}</p>
                 <p className="text-sm font-semibold text-white tabular-nums">{p.taux != null ? <>{taux2(p.taux)}<span className="text-[11px] font-normal text-slate-400"> pour 1 000 {i.nom === CAMBRIOLAGES ? "logements" : "hab."}</span></> : <span className="text-xs font-normal text-slate-400">non publié en {annee}</span>}</p>
+                {p.rang != null && <p className="text-[11px] text-slate-400">{p.rang === 1 ? "Taux le plus élevé" : p.rang === p.nb ? "Taux le plus faible" : `${p.rang}ᵉ taux le plus élevé`} sur {p.nb} départements</p>}
                 <ResponsiveContainer width="100%" height={110}>
                   <LineChart data={i.serie} margin={{ top: 6, right: 6, bottom: 0, left: 0 }}>
                     <CartesianGrid stroke="#1e293b" vertical={false} />
                     <XAxis dataKey="annee" tick={{ ...AXE, fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={30} />
                     {annee !== i.serie[i.serie.length - 1]?.annee && <ReferenceLine x={annee} stroke="#64748b" strokeDasharray="3 3" />}
-                    <YAxis tick={{ ...AXE, fontSize: 10 }} axisLine={false} tickLine={false} width={26} tickCount={3} domain={[0, "auto"]} />
+                    <YAxis tick={{ ...AXE, fontSize: 10 }} axisLine={false} tickLine={false} width={34} tickCount={3} domain={[0, "auto"]} tickFormatter={(v) => String(Number(Number(v).toPrecision(2))).replace(".", ",")} />
                     <Tooltip contentStyle={BULLE} formatter={(v) => taux2(Number(v))} />
                     <Line dataKey="taux_france" name="France" stroke={ORANGE} strokeWidth={1.5} dot={false} isAnimationActive={false} />
-                    <Line dataKey="taux_departement" name={nom} stroke={GRIS} strokeWidth={1.5} dot={false} isAnimationActive={false} />
-                    <Line dataKey="taux" name="Commune" stroke={BLEU} strokeWidth={2} dot={{ r: 2, fill: BLEU, strokeWidth: 0 }} isAnimationActive={false} />
+                    {!departement && <Line dataKey="taux_departement" name={nom} stroke={GRIS} strokeWidth={1.5} dot={false} isAnimationActive={false} />}
+                    <Line dataKey="taux" name={departement ? nom : "Commune"} stroke={BLEU} strokeWidth={2} dot={{ r: 2, fill: BLEU, strokeWidth: 0 }} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -497,7 +513,7 @@ export function Risques({ data, reperes }: { data: RisquesData | null | undefine
         {dossier && <StatCard label="Risques recensés" value={String(principaux.length)} size="sm" subValue={principaux.map(([, t]) => t).join(", ") || "Aucun"} />}
       </div>
       {!dossier && <Vide label="Catastrophes naturelles et risques recensés : non disponibles. Géorisques n'a pas encore repris le dossier de cette commune, dont le code a changé." />}
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {cat.length > 0 && (
           <Panel title="Catastrophes naturelles par année" source="Source : Géorisques (GASPAR), arrêtés depuis 1982, selon la date de l'événement">
             <ResponsiveContainer width="100%" height={200}>

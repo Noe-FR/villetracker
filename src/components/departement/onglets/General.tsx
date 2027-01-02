@@ -7,6 +7,9 @@ import { EssentielDept, FaqDept } from "../Sections";
 import { EcartChip } from "../ui";
 import type { OngletDept } from "@/src/views/DepartementDetail";
 
+/** Calculée avec la population et la superficie actuelles : pas d'année à afficher. */
+const DENSITE = "Habitants au km²";
+
 interface Carte {
   label: string;
   v: Valeur | null;
@@ -23,12 +26,14 @@ export function OngletGeneral({
     { label: "Taux de pauvreté (moyen)", v: derniere(d, "taux_pauvrete", annee), format: fmt.pct1, onglet: "demographie" },
     { label: "Âge moyen", v: derniere(d, "age_moyen", annee), format: (n) => `${fmt.ratio(n)} ans`, onglet: "demographie" },
     { label: "Impôts et taxes / hab", v: derniere(d, "eph:Impôts et taxes", annee), format: fmt.eph, onglet: "finances" },
+    { label: "Consultations de généraliste accessibles / hab / an", v: derniere(d, "apl:generalistes", annee), format: (n) => n.toFixed(1).replace(".", ","), onglet: "services" },
+    { label: DENSITE, v: derniere(d, "densite"), format: fmt.nb, onglet: "immobilier" },
     { label: "Femmes maires", v: derniere(d, "pct_maires_femmes"), format: fmt.pct1, onglet: "elections" },
   ];
   return (
     <div className="space-y-8">
       <EssentielDept d={d} />
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {cartes.filter((c) => c.v).map((c) => (
           <button
             key={c.label}
@@ -36,7 +41,7 @@ export function OngletGeneral({
             onClick={() => ouvrir(c.onglet)}
             className="text-left bg-slate-900 border border-slate-800 hover:border-blue-500/40 rounded-xl p-4 transition-colors"
           >
-            <p className="text-[10px] uppercase tracking-wider text-slate-500">{c.label} ({c.v!.annee})</p>
+            <p className="text-[10px] uppercase tracking-wider text-slate-500">{c.label}{c.label !== DENSITE && ` (${c.v!.annee})`}</p>
             <div className="mt-1 flex items-baseline gap-2 flex-wrap">
               <span className="text-lg font-bold text-white tabular-nums">{c.format(c.v!.valeur)}</span>
               <EcartChip ecart={c.v!.ecart} />

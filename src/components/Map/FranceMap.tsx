@@ -43,6 +43,8 @@ interface Props {
 const METROPOLE = L.latLngBounds([41.3, -5.2], [51.1, 9.6]);
 const NAVIGATION = L.latLngBounds([36, -22], [55, 22]);
 const COMMUNE_ZOOM = 9;
+// Paris est à la fois un département et une commune : un seul clic suffit
+const PARIS = { dept: "75", info: { code: "75056", nom: "Paris" } };
 const VOL = { duration: 0.9, easeLinearity: 0.2 };
 const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 3 });
 
@@ -213,6 +215,7 @@ function MapLayers({
   // Departments layer from static CDN
   useEffect(() => {
     let cancelled = false;
+    let parisLayer: L.Path | null = null;
 
     fetch(DEPT_GEOJSON_URL)
       .then((r) => r.json())
@@ -225,6 +228,7 @@ function MapLayers({
           style: (f) => deptStyle(f?.properties?.code ?? "", activeDeptRef.current),
           onEachFeature(feature, fl) {
             const code: string = feature.properties?.code ?? "";
+            if (code === PARIS.dept) parisLayer = fl as L.Path;
             const nom: string  = feature.properties?.nom ?? "";
 
             (fl as L.Path).on({
@@ -232,12 +236,16 @@ function MapLayers({
                 if (!activeDeptRef.current) {
                   (e.target as L.Path).setStyle({ fillOpacity: 0.28, weight: 2, color: "#93c5fd", opacity: 1 });
                   (e.target as L.Path).bringToFront();
+                  // Paris, minuscule à cette échelle, reste au-dessus de ses
+                  // voisins : sinon leur contour capte le clic.
+                  parisLayer?.bringToFront();
                 }
               },
               mouseout(e) {
                 if (!activeDeptRef.current) (e.target as L.Path).setStyle(deptStyle(code, null));
               },
               click(e) {
+                if (code === PARIS.dept) { onSelectRef.current(PARIS.info); return; }
                 loadCommunesRef.current(code);
                 try {
                   // Vol vers le département, au moins jusqu'au zoom où les communes
@@ -262,6 +270,7 @@ function MapLayers({
         });
 
         layer.addTo(map);
+        parisLayer?.bringToFront();
         deptLayerRef.current = layer;
       })
       .catch(console.error);
@@ -279,14 +288,19 @@ function MapLayers({
   // Zoom to selected commune (e.g. from search)
   useEffect(() => {
     if (!selectedCode) return;
+    // Réponse arrivée après un retour à la France entière ou un autre choix :
+    // l'ignorer, sinon la carte repartait vers l'ancienne commune.
+    let annule = false;
 
     api.getCommuneGeo(selectedCode).then((geo) => {
+      if (annule) return;
       if (geo.geometry) {
         const bounds = L.geoJSON({ type: "Feature", geometry: geo.geometry as GeoJSON.Geometry, properties: {} } as GeoJSON.Feature).getBounds();
         if (bounds.isValid()) map.flyToBounds(bounds, { padding: [60, 60], ...VOL });
       }
       if (geo.departement_code) loadCommunesRef.current(geo.departement_code);
     }).catch(console.error);
+    return () => { annule = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCode]);
 

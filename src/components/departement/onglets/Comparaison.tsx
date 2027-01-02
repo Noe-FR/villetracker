@@ -14,7 +14,7 @@ import { voisinsDe } from "../voisins";
  */
 
 type Sens = "haut" | "bas" | null;
-type Theme = "Finances des communes" | "Habitants et emploi" | "Logement et cadre de vie" | "Vie démocratique";
+type Theme = "Finances des communes" | "Habitants et emploi" | "Logement et cadre de vie" | "Santé et sécurité" | "Vie démocratique";
 
 interface Indic {
   cle: string;
@@ -39,17 +39,26 @@ const INDICS: Indic[] = [
   { cle: "taux_pauvrete", label: "Taux de pauvreté (moyen)", court: "Pauvreté", format: fmt.pct1, sens: "bas", theme: "Habitants et emploi" },
   { cle: "etablissements_1000hab", label: "Établissements pour 1 000 habitants", court: "Entreprises / 1 000 hab", format: (n) => fmt.ratio(n), sens: "haut", theme: "Habitants et emploi" },
   { cle: "age_moyen", label: "Âge moyen", court: "Âge moyen", format: (n) => `${fmt.ratio(n)} ans`, sens: null, theme: "Habitants et emploi" },
+  { cle: "diplome:bac5_plus", label: "Habitants diplômés d'un bac +5 ou plus", court: "Bac +5", format: fmt.pct1, sens: null, theme: "Habitants et emploi" },
+  { cle: "pct_monoparentales", label: "Part de familles monoparentales", court: "Monoparentales", format: fmt.pct1, sens: null, theme: "Habitants et emploi" },
+  { cle: "pct_menages_une_personne", label: "Part de ménages d'une seule personne", court: "Vivent seuls", format: fmt.pct1, sens: null, theme: "Habitants et emploi" },
+  { cle: "densite", label: "Densité de population", court: "Densité", format: (n) => `${fmt.nb(n)} hab/km²`, sens: null, theme: "Habitants et emploi" },
   { cle: "prix_m2", label: "Prix moyen de l'immobilier au m²", court: "Prix au m²", format: fmt.eur, sens: null, theme: "Logement et cadre de vie" },
   { cle: "loyer_m2:appartement", label: "Loyer moyen d'un appartement au m²", court: "Loyer / m²", format: (n) => `${fmt.ratio(n)} €`, sens: null, theme: "Logement et cadre de vie" },
   { cle: "pct_residences_secondaires", label: "Part de résidences secondaires", court: "Résid. secondaires", format: fmt.pct1, sens: null, theme: "Logement et cadre de vie" },
   { cle: "ges_par_habitant", label: "Émissions de gaz à effet de serre par habitant", court: "GES / hab", format: (n) => `${fmt.ratio(n)} t`, sens: "bas", theme: "Logement et cadre de vie" },
   { cle: "eau_durete", label: "Dureté de l'eau du robinet", court: "Dureté de l'eau", format: (n) => `${fmt.ratio(n)} °f`, sens: "bas", theme: "Logement et cadre de vie" },
+  { cle: "apl:generalistes", label: "Consultations de généraliste accessibles, par an et par habitant", court: "Généralistes", format: (n) => n.toFixed(1).replace(".", ","), sens: "haut", theme: "Santé et sécurité" },
+  { cle: "apl:dentistes", label: "Dentistes accessibles (ETP pour 100 000 habitants)", court: "Dentistes", format: fmt.nb, sens: "haut", theme: "Santé et sécurité" },
+  { cle: "delinquance_cambriolages", label: "Cambriolages enregistrés pour 1 000 logements", court: "Cambriolages", format: (n) => fmt.ratio(n), sens: "bas", theme: "Santé et sécurité" },
+  { cle: "delinquance_violences", label: "Violences physiques hors famille enregistrées pour 1 000 habitants", court: "Violences", format: (n) => fmt.ratio(n), sens: "bas", theme: "Santé et sécurité" },
+  { cle: "delinquance_vols", label: "Vols sans violence enregistrés pour 1 000 habitants", court: "Vols", format: (n) => fmt.ratio(n), sens: "bas", theme: "Santé et sécurité" },
   { cle: "participation:t1", label: "Participation à la présidentielle (1er tour)", court: "Participation", format: fmt.pct1, sens: "haut", theme: "Vie démocratique" },
   { cle: "pct_maires_femmes", label: "Part de femmes maires", court: "Femmes maires", format: fmt.pct1, sens: "haut", theme: "Vie démocratique" },
   { cle: "pct_elus_femmes", label: "Part de conseillères municipales", court: "Conseillères", format: fmt.pct1, sens: "haut", theme: "Vie démocratique" },
 ];
 
-const THEMES: Theme[] = ["Finances des communes", "Habitants et emploi", "Logement et cadre de vie", "Vie démocratique"];
+const THEMES: Theme[] = ["Finances des communes", "Habitants et emploi", "Logement et cadre de vie", "Santé et sécurité", "Vie démocratique"];
 
 type Groupe = "voisins" | "region" | "taille" | "tous";
 const GROUPES: Record<Groupe, { bouton: string; titre: (n: number) => string; moyenne: string; points: string }> = {
@@ -405,7 +414,7 @@ function FaceAFace({
           ))}
         </div>
         <p className="px-4 sm:px-6 py-2 text-[11px] text-slate-500 border-t border-slate-800">
-          Écart de moins de 2 % = égalité. Prix, loyers, âge, résidences secondaires et impôts perçus ne désignent pas de gagnant.
+          Écart de moins de 2 % = égalité. Prix, loyers, âge, diplômes, types de ménages, densité, résidences secondaires et impôts perçus ne désignent pas de gagnant.
         </p>
       </div>
     </section>
