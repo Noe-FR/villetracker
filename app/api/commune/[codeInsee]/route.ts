@@ -179,6 +179,9 @@ export async function GET(
         };
         break;
       }
+      case "complement":
+        data = await serverApi.getComplement(codeInsee, req.nextUrl.searchParams.get("theme") ?? "");
+        break;
       case "insee_economie": {
         const [etab, emp] = await Promise.allSettled([
           serverApi.getEtablissementsSirene(codeInsee, year),

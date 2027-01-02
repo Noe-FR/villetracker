@@ -220,6 +220,8 @@ export const serverApi = {
     fetchJson<any>(`/demographie/commune/${codeInsee}/logement${annee ? `?annee=${annee}` : ""}`),
 
   // ── Cadre de vie : familles, logement, déménagements, soins, délinquance, risques ──
+  getComplement: (codeInsee: string, theme: string) =>
+    fetchJson<any>(`/complements/commune/${codeInsee}/${encodeURIComponent(theme)}`),
   getCadreDeVie: (codeInsee: string, ressource: "menages" | "logement-detail" | "demenagements" | "acces-soins" | "delinquance" | "risques") =>
     fetchJson<any>(`/cadre-de-vie/commune/${codeInsee}/${ressource}`),
 

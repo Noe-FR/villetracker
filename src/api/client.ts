@@ -134,6 +134,10 @@ export const api = {
   getEnergie: (codeInsee: string, _year?: number) =>
     communeData(codeInsee, "energie") as Promise<EnergieData>,
 
+  /** Compléments de la fiche, chargés bloc par bloc (toutes les années d'un thème). */
+  getComplement: <T>(codeInsee: string, theme: string) =>
+    fetchJson<{ annees: T[] }>(`${BASE}/commune/${codeInsee}?tab=complement&theme=${theme}`),
+
   getTerritoire: (codeInsee: string) =>
     communeData(codeInsee, "territoire") as Promise<TerritoireData>,
 
