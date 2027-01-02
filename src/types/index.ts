@@ -100,6 +100,17 @@ export interface FiscaliteData {
   intercommunalite: string;
 }
 
+/** Loyer d'annonce estimé, avec de quoi juger l'estimation */
+export interface LoyerDetail {
+  annee: number;
+  type_bien: string;
+  loyer_m2: number;
+  loyer_bas: number | null;
+  loyer_haut: number | null;
+  niveau: string | null;
+  nb_annonces: number | null;
+}
+
 export interface MarcheTitulaire {
   siret: string;
   nom: string;
@@ -264,6 +275,7 @@ export interface ImmobilierData {
   nb_mutations?: number;
   annee_dvf?: number;
   loyer_app_m2?: number;
+  loyers_details?: LoyerDetail[];
   loyer_mai_m2?: number;
   annee_loyer?: number;
 }

@@ -179,7 +179,7 @@ export function transformFiscalite(raw: any, geo: any) {
     nom:             geo?.nom ?? "",
     annee:           s.annee ?? raw.annee ?? 0,
     population:      geo?.population ?? 0,
-    intercommunalite: s.siren_epci ?? "",
+    intercommunalite: s.nom_epci ?? "",
     tfb:  { label: "TFB",  taux_commune: s.taux_commune_tfb  ?? 0, taux_global: s.taux_global_tfb  ?? 0, base: s.base_tfb  ?? 0, taux_intercommunal: s.taux_intercoms_tfb  ?? 0 },
     tfnb: { label: "TFNB", taux_commune: s.taux_commune_tfnb ?? 0, taux_global: s.taux_global_tfnb ?? 0, taux_intercommunal: s.taux_intercoms_tfnb ?? 0 },
     th:   { label: "TH",   taux_commune: s.taux_commune_th   ?? 0, taux_global: s.taux_global_th   ?? 0, base: s.base_th   ?? 0, taux_intercommunal: s.taux_intercoms_th   ?? 0, majoration_rs: s.majoration_rs_th ?? 0 },
@@ -401,6 +401,7 @@ export function transformImmobilier(raw: any) {
     nb_mutations: raw.nb_mutations      ?? undefined,
     annee_dvf:    raw.annee_dvf         ?? undefined,
     loyer_app_m2: raw.loyer_appartement_m2 ?? undefined,
+    loyers_details: raw.loyers_details ?? [],
     loyer_mai_m2: raw.loyer_maison_m2   ?? undefined,
     annee_loyer:  raw.annee_loyer       ?? undefined,
   };

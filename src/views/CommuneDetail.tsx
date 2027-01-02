@@ -237,6 +237,26 @@ function ClasseAccordion({ classe }: { classe: CompteClasse }) {
   );
 }
 
+// ── Fiabilité d'un loyer estimé ───────────────────────────────────────────────
+
+function FiabiliteLoyer({ details, type }: { details?: import("../types").LoyerDetail[]; type: string }) {
+  const d = (details ?? []).filter((x) => x.type_bien === type).at(-1);
+  if (!d) return null;
+  const n = d.nb_annonces ?? 0;
+  return (
+    <div className="text-xs text-slate-400 mt-2 space-y-0.5">
+      {d.loyer_bas != null && d.loyer_haut != null && (
+        <p>Entre {d.loyer_bas.toFixed(1)} et {d.loyer_haut.toFixed(1)} €</p>
+      )}
+      <p className={n < 30 ? "text-amber-400" : undefined}>
+        {n === 0
+          ? "Aucune annonce ici : calculé avec les communes voisines"
+          : `${n.toLocaleString("fr-FR")} annonce${n > 1 ? "s" : ""} ici${n < 30 ? " : peu fiable" : ""}`}
+      </p>
+    </div>
+  );
+}
+
 // ── Tableau marchés ───────────────────────────────────────────────────────────
 
 function MarchesTable({
@@ -3071,13 +3091,15 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                       {immo.annee_loyer && <span className="text-xs font-normal text-slate-400 ml-1">données {immo.annee_loyer}</span>}
                       {immo.annee_loyer && year !== immo.annee_loyer && <StaleDataBadge selected={year} effective={immo.annee_loyer} />}
                     </h2>
-                    <p className="text-xs text-slate-500 mb-5">Source : Carte des loyers — Ministère de la Transition écologique</p>
+                    <p className="text-xs text-slate-500 mb-1">Source : estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin</p>
+                    <p className="text-xs text-slate-400 mb-5">Loyers estimés à partir des annonces, charges comprises, pour un logement vide.</p>
                     <div className="grid grid-cols-2 gap-3">
                       {immo.loyer_app_m2 && (
                         <div className="bg-slate-800 border border-slate-700 rounded-xl p-4">
                           <p className="text-xs text-slate-400 uppercase tracking-wide mb-1">Loyer appartement</p>
                           <p className="text-2xl font-bold text-white">{immo.loyer_app_m2.toFixed(2)} €</p>
                           <p className="text-xs text-slate-500 mt-1">par m² par mois</p>
+                          <FiabiliteLoyer details={immo.loyers_details} type="appartement" />
                         </div>
                       )}
                       {immo.loyer_mai_m2 && (
@@ -3085,6 +3107,7 @@ export function CommuneDetailClient({ codeInsee, initialFinTab, initialYear = IN
                           <p className="text-xs text-slate-400 uppercase tracking-wide mb-1">Loyer maison</p>
                           <p className="text-2xl font-bold text-white">{immo.loyer_mai_m2.toFixed(2)} €</p>
                           <p className="text-xs text-slate-500 mt-1">par m² par mois</p>
+                          <FiabiliteLoyer details={immo.loyers_details} type="maison" />
                         </div>
                       )}
                     </div>
